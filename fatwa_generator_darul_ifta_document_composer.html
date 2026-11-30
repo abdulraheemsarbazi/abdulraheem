@@ -1,0 +1,2397 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fatwa Generator — دارالافتاء فتویٰ نویس</title>
+    <!-- Tailwind CSS for clean, responsive UI layout -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Nastaliq Urdu, Amiri (for Arabic references/Bismillah), and Inter (for UI controls) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- html2pdf.js for client-side multi-page A4 PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+    <style>
+        /* Dynamic Font Face placeholder for user-uploaded local Nastaleeq fonts (.ttf/.otf/.woff2) */
+        @font-face {
+            font-family: 'CustomLocalNastaleeq';
+            src: local('Jameel Noori Nastaleeq'), local('Mehr Nastaliq Web'), local('Alvi Nastaleeq');
+            font-display: swap;
+        }
+
+        :root {
+            --doc-font-family: 'Jameel Noori Nastaleeq', 'CustomLocalNastaleeq', 'Noto Nastaliq Urdu', serif;
+            --arabic-font-family: 'Amiri', 'Traditional Arabic', serif;
+            --doc-font-size: 16px;
+            --doc-line-height: 1.95;
+            --doc-margin: 9mm;
+            --doc-text-align: justify;
+            --doc-section-gap: 10px;
+            --unwan-align: right;
+            --bismillah-align: center;
+            --question-align: justify;
+            --answer-align: justify;
+            --references-align: right;
+            --closing-align: center;
+            --signature-align: left;
+            --a4-width: 210mm;
+            --a4-height: 297mm;
+        }
+
+        html, body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #eef1f5;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            height: 100%;
+            height: 100dvh;
+        }
+
+        /* Ensure focused inputs scroll comfortably above mobile virtual keyboards */
+        input:focus, textarea:focus, select:focus {
+            scroll-margin-top: 90px;
+            scroll-margin-bottom: 180px;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #eef1f5;
+            color: #1e293b;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+        }
+
+        /* Editor Urdu Inputs Styling */
+        .urdu-input {
+            font-family: var(--doc-font-family);
+            direction: rtl;
+            unicode-bidi: plaintext;
+            line-height: 2.1;
+            font-size: 15px;
+        }
+
+        .arabic-input {
+            font-family: var(--arabic-font-family);
+            direction: rtl;
+            unicode-bidi: plaintext;
+            line-height: 1.8;
+            font-size: 18px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #e2e8f0;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #94a3b8;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+
+        /* Preview Stage & Scaling Container */
+        #preview-viewport {
+            background-color: #cbd5e1;
+            background-image: radial-gradient(#94a3b8 0.75px, transparent 0.75px);
+            background-size: 16px 16px;
+        }
+
+        #pages-wrapper {
+            transform-origin: top center;
+            transition: transform 0.15s ease-out;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+            padding-bottom: 40px;
+        }
+
+        /* Mobile-first compact header & reliable viewport scrolling */
+        @media (max-width: 1023px) {
+            body.keyboard-open #app-header {
+                display: none !important;
+            }
+            #preview-viewport {
+                padding: 12px 8px !important;
+            }
+        }
+
+        /* Authentic A4 Sheet Specification */
+        .a4-page {
+            width: 210mm;
+            height: 297mm;
+            min-width: 210mm;
+            min-height: 297mm;
+            max-width: 210mm;
+            max-height: 297mm;
+            background: #ffffff;
+            box-shadow: 0 12px 30px rgba(15, 23, 42, 0.18), 0 2px 6px rgba(15, 23, 42, 0.08);
+            box-sizing: border-box;
+            padding: var(--doc-margin);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            direction: rtl;
+            color: #0f172a;
+            page-break-after: always;
+            break-after: page;
+        }
+
+        .a4-page:last-child {
+            page-break-after: auto;
+            break-after: auto;
+        }
+
+        /* Traditional Darul Ifta Inner Ornamental Border */
+        .a4-inner-frame {
+            border: 1.5pt solid #1e293b;
+            outline: 0.5pt solid #475569;
+            outline-offset: -3pt;
+            height: 100%;
+            width: 100%;
+            box-sizing: border-box;
+            padding: 5mm 7mm;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        /* Optional Border Style Variants */
+        .a4-inner-frame.border-double {
+            border: 1.5pt solid #1e293b;
+            outline: 0.5pt solid #475569;
+            outline-offset: -3pt;
+        }
+        .a4-inner-frame.border-single {
+            border: 1.25pt solid #1e293b;
+            outline: none;
+        }
+        .a4-inner-frame.border-dashed {
+            border: 1.25pt dashed #334155;
+            outline: none;
+        }
+        .a4-inner-frame.border-rounded {
+            border: 1.5pt solid #1e293b;
+            outline: 0.5pt solid #64748b;
+            outline-offset: -3pt;
+            border-radius: 6pt;
+        }
+        .a4-inner-frame.border-none {
+            border: none;
+            outline: none;
+            padding: 2mm 4mm;
+        }
+
+        /* Header & Footer inside A4 Page */
+        .doc-header {
+            border-bottom: 1.5pt double #1e293b;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+            flex-shrink: 0;
+        }
+
+        .doc-header.no-header-line {
+            border-bottom: none;
+            padding-bottom: 2px;
+            margin-bottom: 6px;
+        }
+
+        .doc-institution-title {
+            font-family: var(--doc-font-family);
+            font-size: 21px;
+            font-weight: 700;
+            text-align: center;
+            color: #0f172a;
+            line-height: 1.9;
+            margin: 0;
+        }
+
+        .doc-meta-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--doc-font-family);
+            font-size: 13.5px;
+            color: #1e293b;
+            margin-top: 2px;
+            padding: 0 4px;
+        }
+
+        .doc-footer {
+            border-top: 1pt solid #334155;
+            padding-top: 5px;
+            margin-top: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--doc-font-family);
+            font-size: 12px;
+            color: #334155;
+            flex-shrink: 0;
+        }
+
+        /* Dynamic Body Area on each A4 page */
+        .doc-body-area {
+            flex-grow: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            gap: var(--doc-section-gap);
+        }
+
+        /* Document Typography Elements */
+        .doc-bismillah {
+            font-family: var(--arabic-font-family);
+            font-size: 21px;
+            font-weight: 700;
+            text-align: var(--bismillah-align);
+            color: #0f172a;
+            margin: 2px 0 4px 0;
+            line-height: 1.6;
+        }
+
+        .doc-unwan-box {
+            border-top: 1pt solid #64748b;
+            border-bottom: 1pt solid #64748b;
+            background-color: #f8fafc;
+            padding: 4px 12px;
+            text-align: var(--unwan-align);
+            font-family: var(--doc-font-family);
+            font-size: calc(var(--doc-font-size) + 1.5px);
+            font-weight: 700;
+            line-height: var(--doc-line-height);
+        }
+
+        .doc-section-heading {
+            display: inline-block;
+            font-family: var(--doc-font-family);
+            font-size: calc(var(--doc-font-size) + 1px);
+            font-weight: 700;
+            color: #0f172a;
+            border-bottom: 1.2pt solid #0f172a;
+            padding-bottom: 1px;
+            margin-bottom: 4px;
+            line-height: 1.9;
+        }
+
+        .doc-paragraph {
+            font-family: var(--doc-font-family);
+            font-size: var(--doc-font-size);
+            line-height: var(--doc-line-height);
+            text-align: var(--doc-text-align);
+            color: #0f172a;
+            margin: 0;
+            word-spacing: 1px;
+            unicode-bidi: plaintext;
+            white-space: pre-wrap;
+        }
+
+        .doc-reference-block {
+            font-family: var(--arabic-font-family);
+            font-size: calc(var(--doc-font-size) + 1.5px);
+            line-height: 1.85;
+            text-align: var(--references-align);
+            background-color: #f8fafc;
+            border-right: 2.5pt solid #334155;
+            padding: 6px 12px;
+            color: #0f172a;
+            unicode-bidi: plaintext;
+            white-space: pre-wrap;
+        }
+
+        .doc-closing {
+            font-family: var(--arabic-font-family);
+            font-size: calc(var(--doc-font-size) + 2px);
+            font-weight: 700;
+            text-align: var(--closing-align);
+            margin-top: 6px;
+            line-height: 1.8;
+        }
+
+        .doc-signature-block {
+            margin-top: 12px;
+            display: flex;
+            justify-content: flex-end;
+            padding: 0 12px;
+        }
+
+        .doc-unwan-box {
+            border-top: 1pt solid #64748b;
+            border-bottom: 1pt solid #64748b;
+            background-color: #f8fafc;
+            padding: 4px 12px;
+            text-align: right;
+            font-family: var(--doc-font-family);
+            font-size: calc(var(--doc-font-size) + 1.5px);
+            font-weight: 700;
+            line-height: var(--doc-line-height);
+        }
+
+        .doc-section-heading {
+            display: inline-block;
+            font-family: var(--doc-font-family);
+            font-size: calc(var(--doc-font-size) + 1px);
+            font-weight: 700;
+            color: #0f172a;
+            border-bottom: 1.2pt solid #0f172a;
+            padding-bottom: 1px;
+            margin-bottom: 4px;
+            line-height: 1.9;
+        }
+
+        .doc-paragraph {
+            font-family: var(--doc-font-family);
+            font-size: var(--doc-font-size);
+            line-height: var(--doc-line-height);
+            text-align: var(--doc-text-align);
+            color: #0f172a;
+            margin: 0;
+            word-spacing: 1px;
+            unicode-bidi: plaintext;
+            white-space: pre-wrap;
+        }
+
+        .doc-reference-block {
+            font-family: var(--arabic-font-family);
+            font-size: calc(var(--doc-font-size) + 1.5px);
+            line-height: 1.85;
+            text-align: right;
+            background-color: #f8fafc;
+            border-right: 2.5pt solid #334155;
+            padding: 6px 12px;
+            color: #0f172a;
+            unicode-bidi: plaintext;
+            white-space: pre-wrap;
+        }
+
+        .doc-closing {
+            font-family: var(--arabic-font-family);
+            font-size: calc(var(--doc-font-size) + 2px);
+            font-weight: 700;
+            text-align: center;
+            margin-top: 6px;
+            line-height: 1.8;
+        }
+
+        .doc-signature-block {
+            margin-top: 12px;
+            display: flex;
+            justify-content: flex-end;
+            padding-left: 12px;
+        }
+
+        .doc-signature-inner {
+            text-align: center;
+            min-width: 190px;
+            border-top: 1pt dashed #64748b;
+            padding-top: 6px;
+            font-family: var(--doc-font-family);
+            font-size: var(--doc-font-size);
+            line-height: 2.0;
+        }
+
+        /* Hidden Measurement Container for Accurate Multi-Page Pagination */
+        #pagination-sandbox {
+            position: fixed;
+            top: -99999px;
+            left: -99999px;
+            visibility: hidden;
+            pointer-events: none;
+            width: 210mm;
+            box-sizing: border-box;
+            padding: var(--doc-margin);
+            direction: rtl;
+        }
+
+        /* Native Browser Print Media Rules */
+        @media print {
+            @page {
+                size: A4 portrait;
+                margin: 0;
+            }
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            #app-header, #editor-pane, #preview-toolbar, #toast-container {
+                display: none !important;
+            }
+            #main-workspace {
+                display: block !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            #preview-viewport {
+                background: #ffffff !important;
+                padding: 0 !important;
+                overflow: visible !important;
+                height: auto !important;
+                width: 100% !important;
+            }
+            #pages-wrapper {
+                transform: none !important;
+                gap: 0 !important;
+                padding: 0 !important;
+                display: block !important;
+            }
+            .a4-page {
+                box-shadow: none !important;
+                margin: 0 !important;
+                page-break-after: always !important;
+                break-after: page !important;
+            }
+            .a4-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+        }
+    </style>
+</head>
+<body class="h-[100dvh] flex flex-col overflow-hidden select-none sm:select-auto">
+
+    <!-- Compact Mobile-First Application Bar -->
+    <header id="app-header" dir="ltr" class="bg-slate-900 text-white px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2 shadow-md z-20 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+            <div class="w-7 h-7 sm:w-9 sm:h-9 rounded-lg bg-emerald-700 border border-emerald-500 flex items-center justify-center shadow-inner shrink-0">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5 text-emerald-100" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                    <h1 class="text-xs sm:text-base font-bold tracking-tight text-white truncate">Fatwa Generator</h1>
+                    <span class="text-[10px] sm:text-xs px-1.5 py-0.2 rounded bg-slate-800 text-emerald-300 border border-slate-700 font-medium shrink-0" style="font-family: 'Noto Nastaliq Urdu', serif;">دارالافتاء</span>
+                </div>
+                <p class="hidden sm:block text-[11px] text-slate-400">Traditional Urdu &amp; Arabic Darul Ifta A4 Document Typesetter</p>
+            </div>
+        </div>
+
+        <!-- Primary Action Buttons (Compact single row on mobile) -->
+        <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+            <button id="btn-sample" type="button" class="hidden md:inline-flex px-3 py-1.5 text-xs font-medium rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer" title="Load multi-page Urdu & Arabic sample fatwa">
+                Load Sample
+            </button>
+            <button id="btn-reset" type="button" class="p-1.5 sm:px-3 sm:py-1.5 text-xs font-medium rounded-md bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-800 transition cursor-pointer flex items-center gap-1" title="Reset Document">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+                <span class="hidden sm:inline">Reset</span>
+            </button>
+            <button id="btn-print" type="button" class="hidden sm:flex px-3 py-1.5 text-xs font-medium rounded-md bg-slate-700 hover:bg-slate-600 text-white border border-slate-600 transition cursor-pointer items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
+                Print
+            </button>
+            <button id="btn-download-word" type="button" class="px-2 py-1.5 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition cursor-pointer flex items-center gap-1" title="Download editable Microsoft Word (.doc) file">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                <span>Word</span>
+            </button>
+            <button id="btn-download-pdf" type="button" class="px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 text-[11px] sm:text-xs font-semibold rounded-md bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition cursor-pointer flex items-center gap-1" title="Download PDF">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                <span>PDF</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Mobile Tab Switcher (Visible only on mobile/tablet screens) -->
+    <div dir="ltr" class="lg:hidden flex border-b border-slate-300 bg-white shrink-0 z-10">
+        <button id="tab-editor" type="button" class="flex-1 py-2 text-xs font-bold text-emerald-700 border-b-2 border-emerald-600 bg-emerald-50/60 cursor-pointer">
+            1. لکھائی و سیٹنگ (Editor)
+        </button>
+        <button id="tab-preview" type="button" class="flex-1 py-2 text-xs font-bold text-slate-600 border-b-2 border-transparent hover:bg-slate-50 cursor-pointer">
+            2. صفحہ دیکھیں — Preview (<span id="mobile-page-badge">1</span>)
+        </button>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main id="main-workspace" dir="ltr" class="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+
+        <!-- LEFT PANE: Editor Form & Formatting Controls -->
+        <section id="editor-pane" class="w-full lg:w-[460px] xl:w-[510px] bg-white border-r border-slate-300 flex flex-col flex-1 lg:flex-initial h-full min-h-0 overflow-hidden shrink-0">
+            
+            <!-- Editor Sub-Tabs: Content vs Typography/Layout -->
+            <div class="flex border-b border-slate-200 bg-slate-50 px-3 pt-2 gap-2 shrink-0">
+                <button id="subtab-content" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-t-md bg-white text-slate-900 border border-b-white border-slate-200 -mb-px cursor-pointer">
+                    Fatwa Content Fields
+                </button>
+                <button id="subtab-format" type="button" class="px-3 py-1.5 text-xs font-semibold rounded-t-md text-slate-600 hover:text-slate-900 border border-transparent cursor-pointer">
+                    Typography, Font &amp; Page Layout
+                </button>
+            </div>
+
+            <!-- Scrollable Form Container -->
+            <div id="editor-scroll-container" class="flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4 pb-44 sm:pb-8 space-y-4">
+
+                <!-- PANEL 1: FATWA CONTENT FIELDS -->
+                <div id="panel-content" class="space-y-4">
+                    
+                    <!-- Verbatim Preservation Notice -->
+                    <div class="bg-amber-50 border border-amber-200 rounded-md p-2.5 text-[11px] text-amber-900 flex items-start gap-2">
+                        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                        <span><strong>Exact Text Preservation:</strong> Direct Urdu &amp; Arabic typing and paste are preserved verbatim without alteration, autocorrect, or reformatting.</span>
+                    </div>
+
+                    <!-- Institution & Metadata -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-3">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Header &amp; Registry Details</div>
+                        
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="field-institution" class="block text-xs font-semibold text-slate-700">Institution Name (نامِ ادارہ / دارالافتاء)</label>
+                                <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                                    <input id="toggle-institution" type="checkbox" checked class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer">
+                                    <span>Show</span>
+                                </label>
+                            </div>
+                            <div id="wrap-institution">
+                                <input id="field-institution" type="text" dir="rtl" class="urdu-input w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="عالمی مجلس مفتیان کرام لاہور">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label for="field-fatwa-number" class="block text-xs font-semibold text-slate-700 mb-1">Fatwa Number (فتویٰ نمبر)</label>
+                                <input id="field-fatwa-number" type="text" dir="rtl" class="urdu-input w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="28">
+                            </div>
+                            <div>
+                                <label for="field-date" class="block text-xs font-semibold text-slate-700 mb-1">Date — Below Name (تاریخ)</label>
+                                <input id="field-date" type="text" dir="rtl" class="urdu-input w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="12 جمادی الثانی 1448ھ / 1 نومبر 2026ء">
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="field-unwan" class="block text-xs font-semibold text-slate-700">Title / Unwan (عنوان)</label>
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white" data-part-align="unwan">
+                                    <button type="button" data-align-val="right" class="part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer" title="Align Right">دائیں</button>
+                                    <button type="button" data-align-val="center" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer" title="Align Center">درمیان</button>
+                                    <button type="button" data-align-val="left" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer" title="Align Left">بائیں</button>
+                                </div>
+                            </div>
+                            <input id="field-unwan" type="text" dir="rtl" class="urdu-input w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="عنوان یہاں تحریر کریں">
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="field-bismillah" class="block text-xs font-semibold text-slate-700">Bismillah (تسمیہ)</label>
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white" data-part-align="bismillah">
+                                    <button type="button" data-align-val="right" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">دائیں</button>
+                                    <button type="button" data-align-val="center" class="part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer">درمیان</button>
+                                    <button type="button" data-align-val="left" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">بائیں</button>
+                                </div>
+                            </div>
+                            <input id="field-bismillah" type="text" dir="rtl" class="arabic-input w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white text-center focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="بسم الله الرحمن الرحيم">
+                        </div>
+                    </div>
+
+                    <!-- Question Section -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Istifta / Question (سوال)</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white" data-part-align="question">
+                                    <button type="button" data-align-val="right" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">دائیں</button>
+                                    <button type="button" data-align-val="justify" class="part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer">برابر</button>
+                                    <button type="button" data-align-val="center" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">درمیان</button>
+                                    <button type="button" data-align-val="left" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">بائیں</button>
+                                </div>
+                                <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                                    <input id="toggle-question-heading" type="checkbox" checked class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer">
+                                    <span>Heading</span>
+                                </label>
+                                <button type="button" data-box-target="field-question" data-box-delta="-2" class="box-resize-btn px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Shrink box height">-</button>
+                                <button type="button" data-box-target="field-question" data-box-delta="2" class="box-resize-btn px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Expand box height">+</button>
+                            </div>
+                        </div>
+                        <div id="wrap-question-heading">
+                            <label for="field-question-heading" class="block text-xs font-semibold text-slate-700 mb-1">Question Heading (سوال کی سرخی)</label>
+                            <input id="field-question-heading" type="text" dir="rtl" class="urdu-input w-full px-3 py-1 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                        </div>
+                        <div>
+                            <label for="field-question" class="block text-xs font-semibold text-slate-700 mb-1">Question Text (متنِ سوال)</label>
+                            <textarea id="field-question" rows="4" dir="rtl" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" class="urdu-input w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y" placeholder="سائل کا سوال یہاں درج کریں..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Answer Section -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Al-Jawab / Answer (جواب)</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white" data-part-align="answer">
+                                    <button type="button" data-align-val="right" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">دائیں</button>
+                                    <button type="button" data-align-val="justify" class="part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer">برابر</button>
+                                    <button type="button" data-align-val="center" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">درمیان</button>
+                                    <button type="button" data-align-val="left" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">بائیں</button>
+                                </div>
+                                <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                                    <input id="toggle-answer-heading" type="checkbox" checked class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer">
+                                    <span>Heading</span>
+                                </label>
+                                <button type="button" data-box-target="field-answer" data-box-delta="-2" class="box-resize-btn px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Shrink box height">-</button>
+                                <button type="button" data-box-target="field-answer" data-box-delta="2" class="box-resize-btn px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Expand box height">+</button>
+                            </div>
+                        </div>
+                        <div id="wrap-answer-heading">
+                            <label for="field-answer-heading" class="block text-xs font-semibold text-slate-700 mb-1">Answer Heading (جواب کی سرخی)</label>
+                            <input id="field-answer-heading" type="text" dir="rtl" class="urdu-input w-full px-3 py-1 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="الجواب حامدا ومصليا ومسلما">
+                        </div>
+                        <div>
+                            <label for="field-answer" class="block text-xs font-semibold text-slate-700 mb-1">Answer Text (متنِ جواب)</label>
+                            <textarea id="field-answer" rows="6" dir="rtl" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" class="urdu-input w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y" placeholder="شرعی جواب یہاں تحریر کریں..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- References Section -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">References / Hawalajat (حوالہ جات)</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white" data-part-align="references">
+                                    <button type="button" data-align-val="right" class="part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer">دائیں</button>
+                                    <button type="button" data-align-val="justify" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">برابر</button>
+                                    <button type="button" data-align-val="center" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">درمیان</button>
+                                    <button type="button" data-align-val="left" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">بائیں</button>
+                                </div>
+                                <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                                    <input id="toggle-references-heading" type="checkbox" checked class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer">
+                                    <span>Heading</span>
+                                </label>
+                                <button type="button" data-box-target="field-references" data-box-delta="-2" class="box-resize-btn px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Shrink box height">-</button>
+                                <button type="button" data-box-target="field-references" data-box-delta="2" class="box-resize-btn px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Expand box height">+</button>
+                            </div>
+                        </div>
+                        <div id="wrap-references-heading">
+                            <label for="field-references-heading" class="block text-xs font-semibold text-slate-700 mb-1">References Heading (حوالہ جات کی سرخی)</label>
+                            <input id="field-references-heading" type="text" dir="rtl" class="urdu-input w-full px-3 py-1 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                        </div>
+                        <div>
+                            <label for="field-references" class="block text-xs font-semibold text-slate-700 mb-1">Arabic / Urdu References (عربی عبارات و حوالہ جات)</label>
+                            <textarea id="field-references" rows="4" dir="rtl" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" class="arabic-input w-full px-3 py-2 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y" placeholder="عربی فقہی عبارات اور کتابوں کے حوالے یہاں درج کریں..."></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Custom Text Sections -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Additional Custom Sections</span>
+                                <p class="text-[11px] text-slate-500">Add notes, additional proofs, or supplementary rulings</p>
+                            </div>
+                            <button id="btn-add-section" type="button" class="px-2.5 py-1.5 text-xs font-semibold rounded-md bg-emerald-700 hover:bg-emerald-600 text-white shadow-sm transition cursor-pointer flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+                                Add Section
+                            </button>
+                        </div>
+                        <div id="custom-sections-list" class="space-y-3">
+                            <!-- Custom section cards injected here dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Closing & Signature Section -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-3">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Closing &amp; Mufti Signature</div>
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="field-closing" class="block text-xs font-semibold text-slate-700">Closing Statement (اختتامی کلمات)</label>
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white" data-part-align="closing">
+                                    <button type="button" data-align-val="right" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">دائیں</button>
+                                    <button type="button" data-align-val="center" class="part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer">درمیان</button>
+                                    <button type="button" data-align-val="left" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">بائیں</button>
+                                </div>
+                            </div>
+                            <input id="field-closing" type="text" dir="rtl" class="arabic-input w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white text-center focus:outline-none focus:ring-2 focus:ring-emerald-600" placeholder="واللہ اعلم بالصواب">
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="field-mufti" class="block text-xs font-semibold text-slate-700">Mufti Name &amp; Institution Stamp (نامِ مفتی و ادارہ)</label>
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white" data-part-align="signature">
+                                    <button type="button" data-align-val="right" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">دائیں</button>
+                                    <button type="button" data-align-val="center" class="part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer">درمیان</button>
+                                    <button type="button" data-align-val="left" class="part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer">بائیں</button>
+                                </div>
+                            </div>
+                            <textarea id="field-mufti" rows="3" dir="rtl" spellcheck="false" class="urdu-input w-full px-3 py-1.5 border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y" placeholder="محمد اسامه بن عبد العزیز&#10;عالمی مجلس مفتیان کرام لاہور"></textarea>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Bottom Preview CTA Button -->
+                    <div class="lg:hidden pt-1">
+                        <button id="btn-mobile-goto-preview" type="button" class="w-full py-2.5 px-4 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold shadow flex items-center justify-center gap-2 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                            <span>مکمل صفحہ پریویو دیکھیں (Preview Before Download)</span>
+                        </button>
+                    </div>
+
+                </div>
+
+                <!-- PANEL 2: DOCUMENT FORMATTING & FONT CONTROLS -->
+                <div id="panel-format" class="hidden space-y-4">
+                    
+                    <!-- Nastaleeq Font Selector & Local Font Upload -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-3">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Urdu Nastaleeq Typography</div>
+                        
+                        <div>
+                            <label for="ctrl-font-select" class="block text-xs font-semibold text-slate-700 mb-1">Active Urdu Font Family</label>
+                            <select id="ctrl-font-select" class="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                <option value="'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', serif" selected>Jameel Noori Nastaleeq (Default Nastaleeq)</option>
+                                <option value="'Noto Nastaliq Urdu', serif">Noto Nastaliq Urdu (Embedded Web Nastaleeq)</option>
+                                <option value="'Mehr Nastaliq Web', 'Noto Nastaliq Urdu', serif">Mehr Nastaliq Web (System / Local)</option>
+                                <option value="'Amiri', serif">Amiri Naskh (Traditional Arabic/Urdu)</option>
+                            </select>
+                        </div>
+
+                        <div class="pt-1 border-t border-slate-200">
+                            <label for="ctrl-font-upload" class="block text-xs font-semibold text-slate-700 mb-1">Upload Local Nastaleeq Font (.ttf, .otf, .woff, .woff2)</label>
+                            <p class="text-[11px] text-slate-500 mb-2">Load Jameel Noori Nastaleeq, Mehr Nastaliq, or any custom font file directly from your computer. It will be embedded into the preview and exported PDF.</p>
+                            <label class="flex items-center justify-center gap-2 px-3 py-2 border-2 border-dashed border-slate-300 hover:border-emerald-500 rounded-md bg-white cursor-pointer transition">
+                                <svg class="w-4 h-4 text-emerald-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                                <span id="uploaded-font-label" class="text-xs font-medium text-slate-700">Choose Local Font File...</span>
+                                <input id="ctrl-font-upload" type="file" accept=".ttf,.otf,.woff,.woff2" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Spacing, Size, Margins & Alignment -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-lg p-3.5 space-y-4">
+                        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Page Geometry, Border &amp; Spacing Controls</div>
+
+                        <!-- Top Header Divider Line (Optional, Default Off) -->
+                        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-md px-3 py-2">
+                            <div>
+                                <label for="toggle-header-line" class="block text-xs font-semibold text-slate-700 cursor-pointer">Top Header Line (اوپر والی لکیر)</label>
+                                <span class="text-[11px] text-slate-500">Optional line under Fatwa Number</span>
+                            </div>
+                            <input id="toggle-header-line" type="checkbox" class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer w-4 h-4">
+                        </div>
+
+                        <!-- Border Style & Optional Toggle (Default None) -->
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <label for="ctrl-border-style" class="block text-xs font-semibold text-slate-700">Page Border Style</label>
+                                <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                                    <input id="toggle-border" type="checkbox" class="rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer">
+                                    <span>Show Border</span>
+                                </label>
+                            </div>
+                            <select id="ctrl-border-style" disabled class="w-full px-3 py-2 text-xs font-medium border border-slate-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                                <option value="none" selected>No Border (بغیر بارڈر - Default)</option>
+                                <option value="double">Traditional Double Frame (روایتی ڈبل بارڈر)</option>
+                                <option value="single">Classic Single Line (سادہ سنگل لائن)</option>
+                                <option value="dashed">Dashed Frame (ڈیشڈ بارڈر)</option>
+                                <option value="rounded">Rounded Corner Frame (گول کناروں والا بارڈر)</option>
+                            </select>
+                        </div>
+
+                        <!-- Font Size -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                <label for="ctrl-font-size">Body Font Size</label>
+                                <span id="val-font-size" class="text-emerald-700 font-mono">15px</span>
+                            </div>
+                            <input id="ctrl-font-size" type="range" min="12" max="22" step="0.5" value="15" class="w-full accent-emerald-700 cursor-pointer">
+                        </div>
+
+                        <!-- Line Spacing -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                <label for="ctrl-line-height">Line Spacing (Nastaleeq Vertical Height)</label>
+                                <span id="val-line-height" class="text-emerald-700 font-mono">2.35</span>
+                            </div>
+                            <input id="ctrl-line-height" type="range" min="1.6" max="3.2" step="0.05" value="2.35" class="w-full accent-emerald-700 cursor-pointer">
+                        </div>
+
+                        <!-- Page Margins -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                <label for="ctrl-margin">A4 Outer Page Margins</label>
+                                <span id="val-margin" class="text-emerald-700 font-mono">9mm</span>
+                            </div>
+                            <input id="ctrl-margin" type="range" min="5" max="24" step="1" value="9" class="w-full accent-emerald-700 cursor-pointer">
+                        </div>
+
+                        <!-- Section Spacing -->
+                        <div>
+                            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1">
+                                <label for="ctrl-section-gap">Section Spacing</label>
+                                <span id="val-section-gap" class="text-emerald-700 font-mono">10px</span>
+                            </div>
+                            <input id="ctrl-section-gap" type="range" min="4" max="26" step="2" value="10" class="w-full accent-emerald-700 cursor-pointer">
+                        </div>
+
+                        <!-- Text Alignment -->
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Paragraph Text Alignment</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button type="button" data-align="right" class="align-btn py-1.5 px-2 text-xs font-medium rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer">
+                                    Right (دائیں)
+                                </button>
+                                <button type="button" data-align="justify" class="align-btn py-1.5 px-2 text-xs font-semibold rounded border border-emerald-600 bg-emerald-50 text-emerald-800 cursor-pointer">
+                                    Justify (برابر)
+                                </button>
+                                <button type="button" data-align="center" class="align-btn py-1.5 px-2 text-xs font-medium rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer">
+                                    Center (درمیان)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="pt-2 border-t border-slate-200 flex justify-end">
+                            <button id="btn-reset-format" type="button" class="text-xs text-slate-600 hover:text-slate-900 underline cursor-pointer">
+                                Reset Formatting to Defaults
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- RIGHT PANE: Live A4 Multi-Page Preview -->
+        <section id="preview-pane" class="flex-1 flex-col h-full min-h-0 overflow-hidden hidden lg:flex">
+            
+            <!-- Preview Toolbar -->
+            <div id="preview-toolbar" class="bg-slate-100 border-b border-slate-300 px-3 sm:px-4 py-1.5 sm:py-2 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div class="flex items-center gap-2">
+                    <button id="btn-mobile-back-editor" type="button" class="lg:hidden px-2 py-1 rounded bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
+                        ← واپس لکھائی
+                    </button>
+                    <span class="hidden sm:inline text-xs font-semibold text-slate-700">Live A4 Preview</span>
+                    <span id="page-count-indicator" class="text-[11px] sm:text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 font-semibold border border-emerald-300">
+                        Total Pages: 1 (A4)
+                    </span>
+                </div>
+
+                <!-- Zoom Controls -->
+                <div class="flex items-center gap-1 sm:gap-1.5">
+                    <button id="btn-zoom-out" type="button" class="w-7 h-7 rounded bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer" title="Zoom Out">-</button>
+                    <span id="zoom-level-label" class="text-xs font-mono font-medium text-slate-700 w-10 sm:w-12 text-center">85%</span>
+                    <button id="btn-zoom-in" type="button" class="w-7 h-7 rounded bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm flex items-center justify-center cursor-pointer" title="Zoom In">+</button>
+                    <button id="btn-zoom-fit" type="button" class="px-2 sm:px-2.5 h-7 rounded bg-white border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700 cursor-pointer ml-0.5">
+                        Fit
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollable A4 Canvas Viewport -->
+            <div id="preview-viewport" class="flex-1 overflow-auto p-3 sm:p-6 flex justify-center items-start">
+                <div id="pages-wrapper">
+                    <!-- Rendered A4 pages appear here dynamically -->
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- Hidden Sandbox used for exact line-by-line A4 height calculation -->
+    <div id="pagination-sandbox" aria-hidden="true"></div>
+
+    <!-- Custom Modal Dialog for Confirmations (Replaces native confirm/alert) -->
+    <div id="confirm-modal" dir="ltr" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-xl shadow-2xl max-w-md w-full p-5 border border-slate-200 space-y-4">
+            <h3 id="modal-title" class="text-base font-bold text-slate-900">Confirm Action</h3>
+            <p id="modal-message" class="text-sm text-slate-600 leading-relaxed">Are you sure you want to proceed?</p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button id="modal-cancel" type="button" class="px-4 py-1.5 text-xs font-semibold rounded-md border border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                <button id="modal-confirm" type="button" class="px-4 py-1.5 text-xs font-semibold rounded-md bg-rose-600 hover:bg-rose-700 text-white cursor-pointer">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Non-intrusive Toast Notification Container -->
+    <div id="toast-container" dir="ltr" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <script>
+        /**
+         * Fatwa Generator — Standalone Darul Ifta Document Typesetter
+         * Pure client-side implementation with verbatim Urdu/Arabic preservation,
+         * automatic A4 multi-page pagination, local font embedding, and PDF export.
+         */
+        (function () {
+            'use strict';
+
+            // =========================================================================
+            // 1. DEFAULT & SAMPLE DATA DEFINITIONS (Strictly Verbatim Urdu & Arabic)
+            // =========================================================================
+            const DEFAULT_STATE = {
+                institution: 'عالمی مجلس مفتیان کرام لاہور',
+                showInstitution: true,
+                fatwaNumber: '28',
+                date: '12 جمادی الثانی 1448ھ / 1 نومبر 2026ء',
+                bismillah: 'بسم الله الرحمن الرحيم',
+                unwan: 'عنوان: تکمیل حفظ قرآن کے موقع پر کی جانے والی آمین کی شرعی حیثیت',
+                showQuestionHeading: true,
+                questionHeading: 'سوال:',
+                question: 'مفتی صاحب، تکمیل حفظ قرآن کے موقع پر کی جانے والی آمین کی شرعی حیثیت کیا ہے ؟ قرآن و سنت اور صحابہ کرام کے اقوال سے رہنمائی فرمائیں۔',
+                showAnswerHeading: true,
+                answerHeading: 'الجواب حامدا ومصليا ومسلما',
+                answer: 'تکمیل حفظ قرآن کریم کے موقع پر کی جانے والی آمین شرعا جائز ہے۔ البتہ اس میں ریاکاری، اسراف، بے پردگی اور دکھلاوے سے اجتناب ضروری ہے۔',
+                showReferencesHeading: true,
+                referencesHeading: 'المآخذ والمراجع:',
+                references: 'الجامع لاحكام القرآن للقرطبي:\nعَنْ مِرْدَاسِ بْنِ مُحَمَّدٍ أَبِي بِلَالٍ الْأَشْعَرِيِّ قَالَ: حَدَّثَنَا مَالِكٌ عَنْ نَافِعٍ عَنِ ابْنِ عُمَرَ قَالَ: تَعَلَّمَ عُمَرُ الْبَقَرَةَ فِي اثْنَتَيْ عَشْرَةَ سَنَةً، فَلَمَّا خَتَمَهَا نَحَرَ جزورًا . (المدخل ، ج / 1 ، ص / 40، دار الكتب المصريه )\n\nوفيه ايضا:\nقُلْتُ : وَيُسْتَحَبُّ لَهُ إِذَا خَتَمَ الْقُرْآنَ أَنْ يجمع أهله .وذكر أبو بكر الأنباري أنبأنا إدريس حدثنا حلف حدثنا وكع عم معسر عَنْ قَتَادَةَ أَنَّ أَنَسَ بْنَ مَالِكٍ كَانَ إِذا ختم القرآن جمع.(المدخل، ج /1، ص / 30، دار الکتب المصریہ )',
+                closing: 'واللہ اعلم بالصواب',
+                mufti: 'محمد اسامه بن عبد العزیز\nعالمی مجلس مفتیان کرام لاہور',
+                customSections: []
+            };
+
+            const MULTI_PAGE_SAMPLE = {
+                institution: 'عالمی مجلس مفتیان کرام لاہور',
+                fatwaNumber: '29',
+                date: '15 جمادی الثانی 1448ھ / 4 نومبر 2026ء',
+                bismillah: 'بسم الله الرحمن الرحيم',
+                unwan: 'عنوان: تجارت میں ادھار اور نقد قیمت کے فرق اور بیعِ مرابحہ کی شرعی حیثیت',
+                questionHeading: 'سوال:',
+                question: 'مفتی صاحب، ہمارے کاروبار میں بعض گاہک نقد رقم ادا کر کے سامان خریدتے ہیں اور بعض گاہک چھ ماہ یا ایک سال کی اقساط پر ادھار خریدتے ہیں۔ ادھار کی صورت میں ہم سامان کی قیمت نقد قیمت کے مقابلے میں کچھ زیادہ مقرر کرتے ہیں، البتہ مجلسِ عقد میں قیمتِ حتمی اور ادائیگی کی مدت متعین کر دی جاتی ہے۔ کیا شرعاً اس طرح نقد اور ادھار کی قیمت میں فرق رکھنا جائز ہے؟ نیز اگر کوئی خریدار مقررہ وقت پر قسط ادا نہ کر سکے تو کیا تاخیر کی وجہ سے جرمانہ عائد کیا جا سکتا ہے؟ قرآن و سنت اور فقہِ اسلامی کی روشنی میں رہنمائی فرمائیں۔',
+                answerHeading: 'الجواب حامدا ومصليا ومسلما',
+                answer: 'مسئولہ سوالات کے بالترتیب شرعی احکام درج ذیل ہیں:\n\nاولاً: شریعتِ مطہرہ کی رو سے بیعِ مؤجل (ادھار فروخت) میں نقد قیمت کے مقابلے میں زائد قیمت مقرر کرنا درج ذیل شرائط کے ساتھ بلاشبہ جائز ہے:\nالف) مجلسِ عقد میں یہ بات قطعی طور پر طے ہو جائے کہ معاملہ نقد ہو رہا ہے یا ادھار۔\nب) ادھار کی صورت میں کل قیمت اور اقساط کی ادائیگی کی تاریخیں بالکل واضح اور متعین ہوں، تاکہ کسی قسم کی جہالت یا نزاع باقی نہ رہے۔\nج) عقد مکمل ہو جانے کے بعد قیمت میں کسی قسم کا اضافہ مشروط نہ ہو۔\n\nثانیاً: ایک مرتبہ جب ادھار قیمت طے ہو کر خرید و فروخت کا معاملہ مکمل ہو جائے تو وہ قیمت خریدار کے ذمہ لازم ہو جاتی ہے۔ اس کے بعد اگر خریدار کسی عذر یا سستی کی وجہ سے مقررہ تاریخ پر قسط ادا نہ کر سکے تو تاخیر کی بنیاد پر قیمت میں کسی قسم کا اضافہ کرنا یا مالی جرمانہ (Late Payment Penalty) وصول کرنا شرعاً قطعی حرام اور صریح سود (ربا) ہے، جس سے اجتناب لازم ہے۔ البتہ اگر خریدار جان بوجھ کر ٹال مٹول کرے اور وہ صاحبِ استطاعت ہو تو شرعی عدالت یا پنچایت کے ذریعے اس سے اصل واجب الادا رقم وصول کرنے کی تمام جائز تدابیر اختیار کی جا سکتی ہیں۔\n\nثالثاً: اگر خریدار مقررہ مدت سے پہلے پوری رقم ادا کر دے تو بائع پر شرعاً قیمت کم کرنا لازم نہیں ہے اور نہ ہی عقد کے وقت اس کی شرط لگانا درست ہے؛ البتہ اگر بائع بغیر کسی پیشگی شرط کے محض اپنی خوشی اور تبرع سے کچھ رقم معاف کر دے تو یہ احسان اور جائز ہے۔',
+                referencesHeading: 'المآخذ والمراجع:',
+                references: 'قَالَ اللّٰهُ تَعَالٰى: ﴿يَا أَيُّهَا الَّذِينَ آمَنُوا إِذَا تَدَايَنتُم بِدَيْنٍ إِلَىٰ أَجَلٍ مُّسَمًّى فَاكْتُبُوهُ﴾ [سورة البقرة: ٢٨٢]\n\nوَقَالَ فِي الْهِدَايَةِ: (وَيَجُوزُ الْبَيْعُ بِثَمَنٍ حَالٍّ وَمُؤَجَّلٍ إِذَا كَانَ الْأَجَلُ مَعْلُومًا، لِإِطْلَاقِ قَوْلِهِ تَعَالٰى: وَأَحَلَّ اللّٰهُ الْبَيْعَ، وَلِأَنَّ الْأَجَلَ يَزِيدُ فِي الثَّمَنِ عُرْفًا)۔ [الهداية في شرح بداية المبتدي، كتاب البيوع: ٣/٢٢]\n\nوَفِي بَدَائِعِ الصَّنَائِعِ: (لِأَنَّ لِلْأَجَلِ حِصَّةً مِنَ الثَّمَنِ، فَإِنَّ الثَّمَنَ يُزَادُ لِمَكَانِ الْأَجَلِ)۔ [بدائع الصنائع في ترتيب الشرائع: ٥/١٨٧]\n\nوَفِي رَدِّ الْمُحْتَارِ: (لَا يَجُوزُ أَخْذُ مَالٍ زَائِدٍ عَلَى الدَّيْنِ بِسَبَبِ التَّأْخِيرِ، فَإِنَّهُ رِبًا مَحْضٌ، وَلَا يَجُوزُ التَّعْزِيرُ بِأَخْذِ الْمَالِ فِي الْمَذْهَبِ)۔ [رد المحتار، كتاب الحدود، باب التعزير: ٤/٦١]',
+                closing: 'واللہ اعلم بالصواب',
+                mufti: 'محمد اسامه بن عبد العزیز\nعالمی مجلس مفتیان کرام لاہور',
+                customSections: [
+                    {
+                        id: 'sec-sample-1',
+                        heading: 'تتمہ و ضروری وضاحت:',
+                        body: 'واضح رہے کہ اگر خریدار واقعی تنگ دست اور نادار ہو جائے تو قرآنِ مجید کی تعلیمات کے مطابق اسے آسانی تک مہلت دینا باعثِ اجر و ثواب ہے۔ تاجروں کو چاہیے کہ معاملات میں دیانت داری، سچائی اور خیر خواہی کو مقدم رکھیں تاکہ تجارت برکت اور آخرت میں نجات کا ذریعہ بنے۔'
+                    }
+                ]
+            };
+
+            const DEFAULT_FORMAT = {
+                fontFamily: "'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', serif",
+                fontSize: 16,
+                lineHeight: 1.95,
+                marginMm: 9,
+                textAlign: 'justify',
+                sectionGap: 10,
+                showHeaderLine: false,
+                showBorder: false,
+                borderStyle: 'none',
+                unwanAlign: 'right',
+                bismillahAlign: 'center',
+                questionAlign: 'justify',
+                answerAlign: 'justify',
+                referencesAlign: 'right',
+                closingAlign: 'center',
+                signatureAlign: 'left',
+                zoom: 0.85,
+                customFontName: null,
+                customFontDataUrl: null
+            };
+
+            // =========================================================================
+            // 2. APPLICATION STATE & STORAGE
+            // =========================================================================
+            let docState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            let formatState = Object.assign({}, DEFAULT_FORMAT);
+            let customFontStyleEl = null;
+
+            // DOM Elements Cache
+            const els = {
+                institution: document.getElementById('field-institution'),
+                showInstitution: document.getElementById('toggle-institution'),
+                wrapInstitution: document.getElementById('wrap-institution'),
+                fatwaNumber: document.getElementById('field-fatwa-number'),
+                date: document.getElementById('field-date'),
+                bismillah: document.getElementById('field-bismillah'),
+                unwan: document.getElementById('field-unwan'),
+                questionHeading: document.getElementById('field-question-heading'),
+                showQuestionHeading: document.getElementById('toggle-question-heading'),
+                wrapQuestionHeading: document.getElementById('wrap-question-heading'),
+                question: document.getElementById('field-question'),
+                answerHeading: document.getElementById('field-answer-heading'),
+                showAnswerHeading: document.getElementById('toggle-answer-heading'),
+                wrapAnswerHeading: document.getElementById('wrap-answer-heading'),
+                answer: document.getElementById('field-answer'),
+                referencesHeading: document.getElementById('field-references-heading'),
+                showReferencesHeading: document.getElementById('toggle-references-heading'),
+                wrapReferencesHeading: document.getElementById('wrap-references-heading'),
+                references: document.getElementById('field-references'),
+                closing: document.getElementById('field-closing'),
+                mufti: document.getElementById('field-mufti'),
+                customSectionsList: document.getElementById('custom-sections-list'),
+                pagesWrapper: document.getElementById('pages-wrapper'),
+                sandbox: document.getElementById('pagination-sandbox'),
+                pageCountIndicator: document.getElementById('page-count-indicator'),
+                mobilePageBadge: document.getElementById('mobile-page-badge'),
+                zoomLabel: document.getElementById('zoom-level-label'),
+                // Format controls
+                fontSelect: document.getElementById('ctrl-font-select'),
+                fontUpload: document.getElementById('ctrl-font-upload'),
+                uploadedFontLabel: document.getElementById('uploaded-font-label'),
+                fontSize: document.getElementById('ctrl-font-size'),
+                valFontSize: document.getElementById('val-font-size'),
+                lineHeight: document.getElementById('ctrl-line-height'),
+                valLineHeight: document.getElementById('val-line-height'),
+                margin: document.getElementById('ctrl-margin'),
+                valMargin: document.getElementById('val-margin'),
+                sectionGap: document.getElementById('ctrl-section-gap'),
+                valSectionGap: document.getElementById('val-section-gap'),
+                showHeaderLine: document.getElementById('toggle-header-line'),
+                showBorder: document.getElementById('toggle-border'),
+                borderStyle: document.getElementById('ctrl-border-style'),
+                alignButtons: document.querySelectorAll('.align-btn')
+            };
+
+            // =========================================================================
+            // 3. UTILITY FUNCTIONS (Escaping, Toasts, Modal, Urdu Digits)
+            // =========================================================================
+            function escapeHtml(str) {
+                if (str === null || str === undefined) return '';
+                return String(str)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#039;');
+            }
+
+            function toUrduDigits(num) {
+                const urduNums = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+                return String(num).replace(/\d/g, d => urduNums[parseInt(d, 10)]);
+            }
+
+            function showToast(message, type = 'info') {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                const colors = {
+                    info: 'bg-slate-800 text-white border-slate-700',
+                    success: 'bg-emerald-800 text-white border-emerald-600',
+                    error: 'bg-rose-800 text-white border-rose-600'
+                };
+                toast.className = `px-4 py-2.5 rounded-lg shadow-lg border text-xs font-medium transition-opacity duration-300 ${colors[type] || colors.info}`;
+                toast.textContent = message;
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.style.opacity = '0';
+                    setTimeout(() => toast.remove(), 300);
+                }, 3200);
+            }
+
+            function showConfirmModal(title, message, onConfirm) {
+                const modal = document.getElementById('confirm-modal');
+                document.getElementById('modal-title').textContent = title;
+                document.getElementById('modal-message').textContent = message;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+
+                const cleanup = () => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    btnConfirm.onclick = null;
+                    btnCancel.onclick = null;
+                };
+
+                const btnConfirm = document.getElementById('modal-confirm');
+                const btnCancel = document.getElementById('modal-cancel');
+
+                btnCancel.onclick = cleanup;
+                btnConfirm.onclick = () => {
+                    cleanup();
+                    onConfirm();
+                };
+            }
+
+            // =========================================================================
+            // 4. FORMATTING & LOCAL FONT EMBEDDING
+            // =========================================================================
+            function applyFormatStyles() {
+                const root = document.documentElement;
+                root.style.setProperty('--doc-font-family', formatState.fontFamily);
+                root.style.setProperty('--doc-font-size', `${formatState.fontSize}px`);
+                root.style.setProperty('--doc-line-height', `${formatState.lineHeight}`);
+                root.style.setProperty('--doc-margin', `${formatState.marginMm}mm`);
+                root.style.setProperty('--doc-text-align', formatState.textAlign);
+                root.style.setProperty('--doc-section-gap', `${formatState.sectionGap}px`);
+                root.style.setProperty('--unwan-align', formatState.unwanAlign || 'right');
+                root.style.setProperty('--bismillah-align', formatState.bismillahAlign || 'center');
+                root.style.setProperty('--question-align', formatState.questionAlign || formatState.textAlign);
+                root.style.setProperty('--answer-align', formatState.answerAlign || formatState.textAlign);
+                root.style.setProperty('--references-align', formatState.referencesAlign || 'right');
+                root.style.setProperty('--closing-align', formatState.closingAlign || 'center');
+                root.style.setProperty('--signature-align', formatState.signatureAlign || 'left');
+
+                // Update UI labels
+                els.valFontSize.textContent = `${formatState.fontSize}px`;
+                els.valLineHeight.textContent = `${formatState.lineHeight}`;
+                els.valMargin.textContent = `${formatState.marginMm}mm`;
+                els.valSectionGap.textContent = `${formatState.sectionGap}px`;
+
+                els.fontSize.value = formatState.fontSize;
+                els.lineHeight.value = formatState.lineHeight;
+                els.margin.value = formatState.marginMm;
+                els.sectionGap.value = formatState.sectionGap;
+
+                if (els.showHeaderLine) {
+                    els.showHeaderLine.checked = formatState.showHeaderLine === true;
+                }
+                if (els.showBorder) {
+                    els.showBorder.checked = formatState.showBorder === true;
+                }
+                if (els.borderStyle) {
+                    els.borderStyle.disabled = formatState.showBorder !== true;
+                    els.borderStyle.value = formatState.showBorder ? (formatState.borderStyle || 'double') : 'none';
+                }
+
+                // Sync individual per-section alignment buttons
+                document.querySelectorAll('[data-part-align]').forEach(group => {
+                    const part = group.getAttribute('data-part-align');
+                    const currentVal = formatState[`${part}Align`] || 'right';
+                    group.querySelectorAll('.part-align-btn').forEach(btn => {
+                        const active = btn.getAttribute('data-align-val') === currentVal;
+                        btn.className = active
+                            ? 'part-align-btn px-1.5 py-0.5 text-[10px] font-bold bg-emerald-600 text-white cursor-pointer'
+                            : 'part-align-btn px-1.5 py-0.5 text-[10px] font-medium text-slate-700 hover:bg-slate-100 cursor-pointer';
+                    });
+                });
+
+                els.alignButtons.forEach(btn => {
+                    const isSelected = btn.getAttribute('data-align') === formatState.textAlign;
+                    if (isSelected) {
+                        btn.className = 'align-btn py-1.5 px-2 text-xs font-semibold rounded border border-emerald-600 bg-emerald-50 text-emerald-800 cursor-pointer';
+                    } else {
+                        btn.className = 'align-btn py-1.5 px-2 text-xs font-medium rounded border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 cursor-pointer';
+                    }
+                });
+
+                applyZoom();
+            }
+
+            function applyZoom() {
+                els.pagesWrapper.style.transform = `scale(${formatState.zoom})`;
+                els.zoomLabel.textContent = `${Math.round(formatState.zoom * 100)}%`;
+
+                // Adjust wrapper layout box height so scaled A4 pages don't leave huge empty scroll space on mobile
+                requestAnimationFrame(() => {
+                    const pageCount = els.pagesWrapper.querySelectorAll('.a4-page').length || 1;
+                    const singlePagePx = 1122.5;
+                    const gapPx = 24;
+                    const unscaledTotalHeight = (pageCount * singlePagePx) + Math.max(0, pageCount - 1) * gapPx + 40;
+                    const scaledHeight = Math.ceil(unscaledTotalHeight * formatState.zoom);
+                    els.pagesWrapper.style.height = `${scaledHeight}px`;
+                });
+            }
+
+            function handleLocalFontUpload(file) {
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const dataUrl = e.target.result;
+                    const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9_\-\u0600-\u06FF ]/g, '');
+                    const fontFaceName = 'UploadedUrduFont_' + Date.now();
+
+                    if (customFontStyleEl) {
+                        customFontStyleEl.remove();
+                    }
+                    customFontStyleEl = document.createElement('style');
+                    customFontStyleEl.textContent = `
+                        @font-face {
+                            font-family: '${fontFaceName}';
+                            src: url('${dataUrl}');
+                            font-weight: normal;
+                            font-style: normal;
+                            font-display: block;
+                        }
+                    `;
+                    document.head.appendChild(customFontStyleEl);
+
+                    formatState.customFontName = cleanName;
+                    formatState.customFontDataUrl = dataUrl;
+                    formatState.fontFamily = `'${fontFaceName}', 'Noto Nastaliq Urdu', serif`;
+
+                    // Add or update custom option in select dropdown
+                    let customOpt = els.fontSelect.querySelector('option[data-custom="true"]');
+                    if (!customOpt) {
+                        customOpt = document.createElement('option');
+                        customOpt.setAttribute('data-custom', 'true');
+                        els.fontSelect.insertBefore(customOpt, els.fontSelect.firstChild);
+                    }
+                    customOpt.value = formatState.fontFamily;
+                    customOpt.textContent = `Uploaded: ${cleanName}`;
+                    els.fontSelect.value = formatState.fontFamily;
+                    els.uploadedFontLabel.textContent = `Loaded: ${file.name}`;
+
+                    applyFormatStyles();
+                    // Re-paginate once font metrics settle
+                    setTimeout(() => {
+                        renderPaginatedDocument();
+                        showToast(`Local font "${cleanName}" loaded and embedded.`, 'success');
+                    }, 120);
+                };
+                reader.onerror = function () {
+                    showToast('Failed to read the selected font file.', 'error');
+                };
+                reader.readAsDataURL(file);
+            }
+
+            // =========================================================================
+            // 5. FORM SYNCHRONIZATION & CUSTOM SECTIONS
+            // =========================================================================
+            function populateFormFromState() {
+                els.institution.value = docState.institution;
+                if (els.showInstitution) {
+                    els.showInstitution.checked = docState.showInstitution !== false;
+                    if (els.wrapInstitution) els.wrapInstitution.classList.toggle('hidden', !els.showInstitution.checked);
+                }
+                els.fatwaNumber.value = docState.fatwaNumber;
+                els.date.value = docState.date;
+                els.bismillah.value = docState.bismillah;
+                els.unwan.value = docState.unwan;
+                els.questionHeading.value = docState.questionHeading;
+                els.showQuestionHeading.checked = docState.showQuestionHeading !== false;
+                els.wrapQuestionHeading.classList.toggle('hidden', !els.showQuestionHeading.checked);
+                els.question.value = docState.question;
+                els.answerHeading.value = docState.answerHeading;
+                els.showAnswerHeading.checked = docState.showAnswerHeading !== false;
+                els.wrapAnswerHeading.classList.toggle('hidden', !els.showAnswerHeading.checked);
+                els.answer.value = docState.answer;
+                els.referencesHeading.value = docState.referencesHeading;
+                els.showReferencesHeading.checked = docState.showReferencesHeading !== false;
+                els.wrapReferencesHeading.classList.toggle('hidden', !els.showReferencesHeading.checked);
+                els.references.value = docState.references;
+                els.closing.value = docState.closing;
+                els.mufti.value = docState.mufti;
+
+                renderCustomSectionInputs();
+            }
+
+            function renderCustomSectionInputs() {
+                els.customSectionsList.innerHTML = '';
+                if (docState.customSections.length === 0) {
+                    const emptyNote = document.createElement('p');
+                    emptyNote.className = 'text-[11px] text-slate-400 italic text-center py-1';
+                    emptyNote.textContent = 'No custom sections added. Click "+ Add Section" above if needed.';
+                    els.customSectionsList.appendChild(emptyNote);
+                    return;
+                }
+
+                docState.customSections.forEach((sec, index) => {
+                    if (sec.showHeading === undefined) sec.showHeading = true;
+                    if (!sec.rows) sec.rows = 3;
+                    if (!sec.align) sec.align = 'justify';
+                    const card = document.createElement('div');
+                    card.className = 'bg-white border border-slate-300 rounded-md p-2.5 space-y-2 shadow-2xs';
+                    card.innerHTML = `
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 border-b border-slate-100 pb-1">
+                            <span class="text-[11px] font-bold text-slate-600">Custom Section #${index + 1}</span>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <div class="inline-flex rounded border border-slate-300 overflow-hidden bg-white">
+                                    <button type="button" data-sec-id="${escapeHtml(sec.id)}" data-sec-align="right" class="custom-sec-align px-1.5 py-0.5 text-[10px] ${sec.align === 'right' ? 'font-bold bg-emerald-600 text-white' : 'font-medium text-slate-700 hover:bg-slate-100'} cursor-pointer">دائیں</button>
+                                    <button type="button" data-sec-id="${escapeHtml(sec.id)}" data-sec-align="justify" class="custom-sec-align px-1.5 py-0.5 text-[10px] ${sec.align === 'justify' ? 'font-bold bg-emerald-600 text-white' : 'font-medium text-slate-700 hover:bg-slate-100'} cursor-pointer">برابر</button>
+                                    <button type="button" data-sec-id="${escapeHtml(sec.id)}" data-sec-align="center" class="custom-sec-align px-1.5 py-0.5 text-[10px] ${sec.align === 'center' ? 'font-bold bg-emerald-600 text-white' : 'font-medium text-slate-700 hover:bg-slate-100'} cursor-pointer">درمیان</button>
+                                    <button type="button" data-sec-id="${escapeHtml(sec.id)}" data-sec-align="left" class="custom-sec-align px-1.5 py-0.5 text-[10px] ${sec.align === 'left' ? 'font-bold bg-emerald-600 text-white' : 'font-medium text-slate-700 hover:bg-slate-100'} cursor-pointer">بائیں</button>
+                                </div>
+                                <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer select-none">
+                                    <input type="checkbox" data-sec-id="${escapeHtml(sec.id)}" data-sec-field="showHeading" ${sec.showHeading !== false ? 'checked' : ''} class="custom-sec-toggle rounded border-slate-300 text-emerald-700 focus:ring-emerald-600 cursor-pointer">
+                                    <span>Heading</span>
+                                </label>
+                                <button type="button" data-sec-id="${escapeHtml(sec.id)}" data-delta="-2" class="custom-box-resize px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Shrink box height">-</button>
+                                <button type="button" data-sec-id="${escapeHtml(sec.id)}" data-delta="2" class="custom-box-resize px-1.5 py-0.5 text-[11px] font-bold rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer" title="Expand box height">+</button>
+                                <button type="button" data-remove-id="${escapeHtml(sec.id)}" class="remove-sec-btn text-[11px] font-semibold text-rose-600 hover:text-rose-800 px-1.5 py-0.5 rounded hover:bg-rose-50 cursor-pointer flex items-center gap-1">
+                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                    Remove
+                                </button>
+                            </div>
+                        </div>
+                        <div class="custom-sec-heading-wrap ${sec.showHeading === false ? 'hidden' : ''}">
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Section Heading (سرخی)</label>
+                            <input type="text" dir="rtl" data-sec-id="${escapeHtml(sec.id)}" data-sec-field="heading" class="custom-sec-input urdu-input w-full px-2.5 py-1 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" value="${escapeHtml(sec.heading)}" placeholder="اضافی عنوان / تنبیہ">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Section Text (متن)</label>
+                            <textarea rows="${sec.rows}" dir="rtl" spellcheck="false" data-sec-id="${escapeHtml(sec.id)}" data-sec-field="body" class="custom-sec-input urdu-input w-full px-2.5 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600 resize-y" placeholder="اضافی عبارت یہاں درج کریں...">${escapeHtml(sec.body)}</textarea>
+                        </div>
+                    `;
+                    els.customSectionsList.appendChild(card);
+                });
+
+                // Attach listeners for custom inputs, toggles, resize buttons, and remove buttons
+                els.customSectionsList.querySelectorAll('.custom-sec-input').forEach(inp => {
+                    inp.addEventListener('input', (e) => {
+                        const id = e.target.getAttribute('data-sec-id');
+                        const field = e.target.getAttribute('data-sec-field');
+                        const target = docState.customSections.find(s => s.id === id);
+                        if (target) {
+                            target[field] = e.target.value;
+                            schedulePagination();
+                        }
+                    });
+                });
+
+                els.customSectionsList.querySelectorAll('.custom-sec-toggle').forEach(chk => {
+                    chk.addEventListener('change', (e) => {
+                        const id = e.target.getAttribute('data-sec-id');
+                        const target = docState.customSections.find(s => s.id === id);
+                        if (target) {
+                            target.showHeading = e.target.checked;
+                            const wrap = e.target.closest('.bg-white').querySelector('.custom-sec-heading-wrap');
+                            if (wrap) wrap.classList.toggle('hidden', !e.target.checked);
+                            schedulePagination();
+                        }
+                    });
+                });
+
+                els.customSectionsList.querySelectorAll('.custom-sec-align').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const id = e.currentTarget.getAttribute('data-sec-id');
+                        const align = e.currentTarget.getAttribute('data-sec-align');
+                        const target = docState.customSections.find(s => s.id === id);
+                        if (target) {
+                            target.align = align;
+                            renderCustomSectionInputs();
+                            schedulePagination();
+                        }
+                    });
+                });
+
+                els.customSectionsList.querySelectorAll('.remove-sec-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const id = e.currentTarget.getAttribute('data-remove-id');
+                        docState.customSections = docState.customSections.filter(s => s.id !== id);
+                        renderCustomSectionInputs();
+                        schedulePagination();
+                        showToast('Custom section removed.', 'info');
+                    });
+                });
+            }
+
+            // =========================================================================
+            // 6. MULTI-PAGE A4 PAGINATION ENGINE
+            // Splits long Urdu/Arabic paragraphs seamlessly across multiple A4 sheets
+            // with consistent Darul Ifta headers and footers on every page.
+            // =========================================================================
+            function createA4PageShell(pageNum, totalPagesPlaceholder = '{TOTAL}') {
+                const page = document.createElement('div');
+                page.className = 'a4-page';
+                page.setAttribute('data-page', pageNum);
+
+                const hasInstitution = docState.showInstitution !== false && docState.institution && docState.institution.trim() !== '';
+                const instText = escapeHtml(docState.institution || 'عالمی مجلس مفتیان کرام لاہور');
+                const fatwaNoText = escapeHtml(docState.fatwaNumber || '—');
+                const urduPageNum = toUrduDigits(pageNum);
+
+                const activeBorderClass = (formatState.showBorder !== true || formatState.borderStyle === 'none')
+                    ? 'border-none'
+                    : `border-${formatState.borderStyle || 'double'}`;
+
+                const headerLineClass = formatState.showHeaderLine === true ? '' : 'no-header-line';
+
+                page.innerHTML = `
+                    <div class="a4-inner-frame ${activeBorderClass}">
+                        <header class="doc-header ${headerLineClass}">
+                            ${hasInstitution ? `<h2 class="doc-institution-title">${instText}</h2>` : ''}
+                            <div class="doc-meta-bar">
+                                <span><strong>فتوی نمبر :</strong> ${fatwaNoText}</span>
+                            </div>
+                        </header>
+                        <div class="doc-body-area"></div>
+                        <footer class="doc-footer">
+                            <span>${hasInstitution ? instText : `فتوی نمبر : ${fatwaNoText}`}</span>
+                            <span class="page-number-slot">صفحہ ${urduPageNum} از ${totalPagesPlaceholder}</span>
+                        </footer>
+                    </div>
+                `;
+                return page;
+            }
+
+            /**
+             * Builds atomic renderable blocks from docState matching the exact order:
+             * 1. Title / Unwan
+             * 2. Bismillah
+             * 3. Question
+             * 4. Answer
+             * 5. References
+             * 6. Custom Sections
+             * 7. Closing + Mufti Name + Institution + Date
+             */
+            function buildContentItems() {
+                const items = [];
+
+                // 1. Unwan / Title (First after Fatwa Number as in sample PDF)
+                if (docState.unwan && docState.unwan.trim() !== '') {
+                    items.push({ type: 'unwan', text: docState.unwan });
+                }
+
+                // 2. Bismillah
+                if (docState.bismillah && docState.bismillah.trim() !== '') {
+                    items.push({ type: 'bismillah', text: docState.bismillah });
+                }
+
+                // Helper to push a section (Heading + Paragraphs)
+                const pushSection = (heading, bodyText, isArabicRef = false, includeHeading = true, customAlign = null) => {
+                    const hasHeading = includeHeading && heading && heading.trim() !== '';
+                    const hasBody = bodyText && bodyText.trim() !== '';
+                    if (!hasHeading && !hasBody) return;
+
+                    const paragraphs = hasBody ? bodyText.split(/\n/) : [];
+                    if (hasHeading) {
+                        items.push({
+                            type: 'heading',
+                            text: heading,
+                            align: customAlign,
+                            keepWithNext: paragraphs.length > 0
+                        });
+                    }
+                    paragraphs.forEach((pText) => {
+                        if (pText.trim() === '') {
+                            items.push({ type: 'spacer' });
+                        } else {
+                            items.push({
+                                type: isArabicRef ? 'reference' : 'paragraph',
+                                text: pText,
+                                align: customAlign
+                            });
+                        }
+                    });
+                };
+
+                // 3. Question
+                pushSection(docState.questionHeading, docState.question, false, docState.showQuestionHeading !== false, formatState.questionAlign);
+
+                // 4. Answer
+                pushSection(docState.answerHeading, docState.answer, false, docState.showAnswerHeading !== false, formatState.answerAlign);
+
+                // 5. References
+                pushSection(docState.referencesHeading, docState.references, true, docState.showReferencesHeading !== false, formatState.referencesAlign);
+
+                // 6. Custom Sections
+                docState.customSections.forEach(sec => {
+                    pushSection(sec.heading, sec.body, false, sec.showHeading !== false, sec.align || formatState.textAlign);
+                });
+
+                // 7. Closing & Signature (with Mufti Name, Institution, and Date below Name)
+                if ((docState.closing && docState.closing.trim() !== '') || (docState.mufti && docState.mufti.trim() !== '') || (docState.date && docState.date.trim() !== '')) {
+                    items.push({
+                        type: 'closing_and_signature',
+                        closing: docState.closing,
+                        mufti: docState.mufti,
+                        date: docState.date
+                    });
+                }
+
+                return items;
+            }
+
+            function renderItemElement(item) {
+                if (item.type === 'bismillah') {
+                    const div = document.createElement('div');
+                    div.className = 'doc-bismillah';
+                    div.style.textAlign = formatState.bismillahAlign || 'center';
+                    div.textContent = item.text;
+                    return div;
+                }
+                if (item.type === 'unwan') {
+                    const div = document.createElement('div');
+                    div.className = 'doc-unwan-box';
+                    div.style.textAlign = formatState.unwanAlign || 'right';
+                    div.textContent = item.text;
+                    return div;
+                }
+                if (item.type === 'heading') {
+                    const wrap = document.createElement('div');
+                    if (item.align && item.align !== 'justify') {
+                        wrap.style.textAlign = item.align;
+                    }
+                    const span = document.createElement('span');
+                    span.className = 'doc-section-heading';
+                    span.textContent = item.text;
+                    wrap.appendChild(span);
+                    return wrap;
+                }
+                if (item.type === 'paragraph') {
+                    const p = document.createElement('p');
+                    p.className = 'doc-paragraph';
+                    if (item.align) p.style.textAlign = item.align;
+                    p.textContent = item.text;
+                    return p;
+                }
+                if (item.type === 'reference') {
+                    const div = document.createElement('div');
+                    div.className = 'doc-reference-block';
+                    if (item.align) div.style.textAlign = item.align;
+                    div.textContent = item.text;
+                    return div;
+                }
+                if (item.type === 'spacer') {
+                    const div = document.createElement('div');
+                    div.style.height = '4px';
+                    return div;
+                }
+                if (item.type === 'closing_and_signature') {
+                    const wrap = document.createElement('div');
+                    wrap.style.marginTop = '6px';
+                    if (item.closing && item.closing.trim() !== '') {
+                        const cl = document.createElement('div');
+                        cl.className = 'doc-closing';
+                        cl.style.textAlign = formatState.closingAlign || 'center';
+                        cl.textContent = item.closing;
+                        wrap.appendChild(cl);
+                    }
+                    if ((item.mufti && item.mufti.trim() !== '') || (item.date && item.date.trim() !== '')) {
+                        const sigOuter = document.createElement('div');
+                        sigOuter.className = 'doc-signature-block';
+                        const sigAlign = formatState.signatureAlign || 'left';
+                        // In RTL flex container: flex-start = right, center = center, flex-end = left
+                        sigOuter.style.justifyContent = sigAlign === 'right' ? 'flex-start' : (sigAlign === 'center' ? 'center' : 'flex-end');
+                        const sigInner = document.createElement('div');
+                        sigInner.className = 'doc-signature-inner';
+                        sigInner.style.textAlign = sigAlign === 'left' ? 'center' : sigAlign;
+                        sigInner.style.whiteSpace = 'pre-wrap';
+                        const sigLines = [];
+                        if (item.mufti && item.mufti.trim() !== '') sigLines.push(item.mufti.trim());
+                        if (item.date && item.date.trim() !== '') sigLines.push(item.date.trim());
+                        sigInner.textContent = sigLines.join('\n');
+                        sigOuter.appendChild(sigInner);
+                        wrap.appendChild(sigOuter);
+                    }
+                    return wrap;
+                }
+                return document.createElement('div');
+            }
+
+            /**
+             * Splits an overly long paragraph into two parts at the exact word boundary
+             * that fits within the remaining height of the current A4 body container.
+             */
+            function splitTextBlockToFit(item, bodyArea) {
+                const words = item.text.split(/(\s+)/); // Keep exact whitespace tokens
+                if (words.length <= 2) return null;
+
+                const testEl = renderItemElement({ type: item.type, text: '' });
+                bodyArea.appendChild(testEl);
+
+                let low = 1;
+                let high = words.length;
+                let bestFitIndex = 0;
+
+                while (low <= high) {
+                    const mid = Math.floor((low + high) / 2);
+                    testEl.textContent = words.slice(0, mid).join('');
+                    if (bodyArea.scrollHeight <= bodyArea.clientHeight + 1) {
+                        bestFitIndex = mid;
+                        low = mid + 1;
+                    } else {
+                        high = mid - 1;
+                    }
+                }
+
+                bodyArea.removeChild(testEl);
+
+                // Ensure we don't leave a tiny orphan fragment (require at least 4 tokens)
+                if (bestFitIndex < 4) return null;
+
+                const firstPart = words.slice(0, bestFitIndex).join('').trimEnd();
+                const secondPart = words.slice(bestFitIndex).join('').trimStart();
+
+                if (!firstPart || !secondPart) return null;
+
+                return [
+                    { type: item.type, text: firstPart },
+                    { type: item.type, text: secondPart }
+                ];
+            }
+
+            function renderPaginatedDocument() {
+                const sandbox = els.sandbox;
+                sandbox.innerHTML = '';
+
+                const items = buildContentItems();
+                const pages = [];
+
+                let pageIndex = 1;
+                let currentPage = createA4PageShell(pageIndex);
+                sandbox.appendChild(currentPage);
+                let currentBody = currentPage.querySelector('.doc-body-area');
+
+                let i = 0;
+                let safetyCounter = 0;
+                const MAX_ITERATIONS = 5000;
+
+                while (i < items.length && safetyCounter < MAX_ITERATIONS) {
+                    safetyCounter++;
+                    const item = items[i];
+                    const el = renderItemElement(item);
+                    currentBody.appendChild(el);
+
+                    // Check if adding this element overflows the fixed A4 inner body area
+                    const isOverflowing = currentBody.scrollHeight > currentBody.clientHeight + 1;
+
+                    if (!isOverflowing) {
+                        // Also check if this is a heading that should stay with the next item
+                        if (item.keepWithNext && i + 1 < items.length) {
+                            const nextEl = renderItemElement(items[i + 1]);
+                            currentBody.appendChild(nextEl);
+                            const nextOverflows = currentBody.scrollHeight > currentBody.clientHeight + 1;
+                            currentBody.removeChild(nextEl);
+
+                            if (nextOverflows && currentBody.children.length > 1) {
+                                // Move heading to next page so it is not orphaned at bottom
+                                currentBody.removeChild(el);
+                                pages.push(currentPage);
+                                pageIndex++;
+                                currentPage = createA4PageShell(pageIndex);
+                                sandbox.appendChild(currentPage);
+                                currentBody = currentPage.querySelector('.doc-body-area');
+                                continue;
+                            }
+                        }
+                        i++;
+                    } else {
+                        // Element overflows current page
+                        currentBody.removeChild(el);
+
+                        // If it's a long paragraph or reference, try splitting it at word boundaries
+                        if ((item.type === 'paragraph' || item.type === 'reference')) {
+                            const splitResult = splitTextBlockToFit(item, currentBody);
+                            if (splitResult) {
+                                const firstEl = renderItemElement(splitResult[0]);
+                                currentBody.appendChild(firstEl);
+                                items[i] = splitResult[1]; // Remainder goes to next page
+                            }
+                        }
+
+                        // If the page is completely empty and the single element still overflows, force place it to prevent infinite loop
+                        if (currentBody.children.length === 0) {
+                            currentBody.appendChild(el);
+                            i++;
+                        }
+
+                        // Start a new A4 page if there are still items left
+                        if (i < items.length) {
+                            pages.push(currentPage);
+                            pageIndex++;
+                            currentPage = createA4PageShell(pageIndex);
+                            sandbox.appendChild(currentPage);
+                            currentBody = currentPage.querySelector('.doc-body-area');
+                        }
+                    }
+                }
+
+                pages.push(currentPage);
+
+                // Update "صفحہ X از Y" across all generated pages
+                const totalPages = pages.length;
+                const totalUrdu = toUrduDigits(totalPages);
+
+                els.pagesWrapper.innerHTML = '';
+                pages.forEach((p, idx) => {
+                    const slot = p.querySelector('.page-number-slot');
+                    if (slot) {
+                        slot.textContent = `صفحہ ${toUrduDigits(idx + 1)} از ${totalUrdu}`;
+                    }
+                    els.pagesWrapper.appendChild(p);
+                });
+
+                sandbox.innerHTML = '';
+
+                // Update UI page badges
+                els.pageCountIndicator.textContent = `Total Pages: ${totalPages} (A4)`;
+                els.mobilePageBadge.textContent = `${totalPages}`;
+                applyZoom();
+            }
+
+            let paginationTimer = null;
+            function schedulePagination() {
+                clearTimeout(paginationTimer);
+                paginationTimer = setTimeout(renderPaginatedDocument, 60);
+            }
+
+            // =========================================================================
+            // 7. CLIENT-SIDE A4 PDF EXPORT (html2pdf.js)
+            // =========================================================================
+            async function exportToPdf() {
+                const btn = document.getElementById('btn-download-pdf');
+                const originalHtml = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = `
+                    <svg class="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                    </svg>
+                    Generating PDF...
+                `;
+
+                try {
+                    if (typeof html2pdf === 'undefined') {
+                        throw new Error('PDF library failed to load. Please check internet connection or use the Print button -> Save as PDF.');
+                    }
+
+                    // Ensure latest pagination is rendered and fonts are ready
+                    renderPaginatedDocument();
+                    if (document.fonts && document.fonts.ready) {
+                        await document.fonts.ready;
+                    }
+
+                    // Clone the pages into a clean unscaled container at 1:1 A4 scale (210mm x 297mm)
+                    // placed visibly in the viewport overlay so html2canvas captures all Urdu/Arabic content reliably.
+                    const overlay = document.createElement('div');
+                    overlay.style.position = 'fixed';
+                    overlay.style.inset = '0';
+                    overlay.style.zIndex = '99999';
+                    overlay.style.background = '#ffffff';
+                    overlay.style.overflow = 'auto';
+                    overlay.style.direction = 'ltr';
+
+                    const exportHost = document.createElement('div');
+                    exportHost.style.width = '794px';
+                    exportHost.style.margin = '0 auto';
+                    exportHost.style.background = '#ffffff';
+                    exportHost.style.direction = 'rtl';
+
+                    const sourcePages = els.pagesWrapper.querySelectorAll('.a4-page');
+                    sourcePages.forEach((pageNode, idx) => {
+                        const clone = pageNode.cloneNode(true);
+                        clone.style.boxShadow = 'none';
+                        clone.style.margin = '0';
+                        clone.style.width = '794px';
+                        clone.style.minWidth = '794px';
+                        clone.style.maxWidth = '794px';
+                        clone.style.height = '1122px';
+                        clone.style.minHeight = '1122px';
+                        clone.style.maxHeight = '1122px';
+                        // Prevent trailing blank page in html2pdf
+                        if (idx === sourcePages.length - 1) {
+                            clone.style.pageBreakAfter = 'avoid';
+                            clone.style.breakAfter = 'avoid';
+                        }
+                        exportHost.appendChild(clone);
+                    });
+
+                    overlay.appendChild(exportHost);
+                    document.body.appendChild(overlay);
+
+                    // Wait two animation frames so the browser paints the cloned A4 sheets completely
+                    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+                    const rawNum = (docState.fatwaNumber || 'Fatwa').replace(/[\\/:*?"<>|]/g, '-');
+                    const filename = `Fatwa_${rawNum}.pdf`;
+
+                    const opt = {
+                        margin: 0,
+                        filename: filename,
+                        image: { type: 'jpeg', quality: 0.98 },
+                        html2canvas: {
+                            scale: 2,
+                            useCORS: true,
+                            letterRendering: false, // Critical: false preserves Arabic/Urdu Nastaleeq ligature shaping
+                            logging: false,
+                            scrollX: 0,
+                            scrollY: 0,
+                            x: 0,
+                            y: 0,
+                            width: 794,
+                            windowWidth: 794
+                        },
+                        jsPDF: {
+                            unit: 'mm',
+                            format: 'a4',
+                            orientation: 'portrait',
+                            compress: true
+                        },
+                        pagebreak: { mode: ['css', 'legacy'] }
+                    };
+
+                    try {
+                        await html2pdf().set(opt).from(exportHost).save();
+                    } finally {
+                        if (overlay.parentNode) {
+                            overlay.parentNode.removeChild(overlay);
+                        }
+                    }
+                    showToast(`PDF exported successfully (${sourcePages.length} A4 page${sourcePages.length > 1 ? 's' : ''}).`, 'success');
+                } catch (err) {
+                    console.error('PDF export error:', err);
+                    showToast(err && err.message ? err.message : 'PDF export failed. You can also use Print -> Save as PDF.', 'error');
+                } finally {
+                    btn.disabled = false;
+                    btn.innerHTML = originalHtml;
+                }
+            }
+
+            // =========================================================================
+            // 8. MICROSOFT WORD (.DOC) EXPORT (Editable RTL Urdu/Arabic Document)
+            // =========================================================================
+            function exportToWord() {
+                try {
+                    renderPaginatedDocument();
+
+                    const instText = escapeHtml(docState.institution || 'عالمی مجلس مفتیان کرام لاہور');
+                    const hasInstitution = docState.showInstitution !== false && docState.institution && docState.institution.trim() !== '';
+                    const fatwaNoText = escapeHtml(docState.fatwaNumber || '—');
+                    const dateText = escapeHtml(docState.date || '—');
+                    const unwanText = escapeHtml(docState.unwan || '');
+                    const bismillahText = escapeHtml(docState.bismillah || '');
+                    const qHeading = docState.showQuestionHeading !== false ? escapeHtml(docState.questionHeading || '') : '';
+                    const qBody = escapeHtml(docState.question || '').replace(/\n/g, '<br>');
+                    const aHeading = docState.showAnswerHeading !== false ? escapeHtml(docState.answerHeading || '') : '';
+                    const aBody = escapeHtml(docState.answer || '').replace(/\n/g, '<br>');
+                    const rHeading = docState.showReferencesHeading !== false ? escapeHtml(docState.referencesHeading || '') : '';
+                    const rBody = escapeHtml(docState.references || '').replace(/\n/g, '<br>');
+                    const closingText = escapeHtml(docState.closing || '');
+                    const muftiText = escapeHtml(docState.mufti || '').replace(/\n/g, '<br>');
+
+                    const customHtml = (docState.customSections || []).map(sec => {
+                        const h = sec.showHeading !== false ? escapeHtml(sec.heading || '') : '';
+                        const b = escapeHtml(sec.body || '').replace(/\n/g, '<br>');
+                        if (!h && !b) return '';
+                        return `
+                            <div style="margin-top: 10px;">
+                                ${h ? `<div style="font-weight: bold; border-bottom: 1pt solid #0f172a; display: inline-block; margin-bottom: 4px;">${h}</div>` : ''}
+                                ${b ? `<p style="margin: 4px 0; text-align: ${formatState.textAlign}; line-height: ${formatState.lineHeight};">${b}</p>` : ''}
+                            </div>
+                        `;
+                    }).join('');
+
+                    const wordHtml = `
+                        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+                              xmlns:w="urn:schemas-microsoft-com:office:word"
+                              xmlns="http://www.w3.org/TR/REC-html40"
+                              lang="ur" dir="rtl">
+                        <head>
+                            <meta charset="utf-8">
+                            <title>Fatwa ${fatwaNoText}</title>
+                            <!--[if gte mso 9]>
+                            <xml>
+                                <w:WordDocument>
+                                    <w:View>Print</w:View>
+                                    <w:Zoom>100</w:Zoom>
+                                    <w:DoNotOptimizeForBrowser/>
+                                </w:WordDocument>
+                            </xml>
+                            <![endif]-->
+                            <style>
+                                @page {
+                                    size: A4 portrait;
+                                    margin: ${formatState.marginMm}mm;
+                                }
+                                body {
+                                    font-family: 'Jameel Noori Nastaleeq', 'Noto Nastaliq Urdu', serif;
+                                    font-size: ${formatState.fontSize}pt;
+                                    direction: rtl;
+                                    text-align: right;
+                                    color: #0f172a;
+                                    margin: 0;
+                                    padding: 0;
+                                }
+                                .frame {
+                                    border: 1.5pt solid #1e293b;
+                                    padding: 12px 16px;
+                                }
+                                .header {
+                                    border-bottom: 1.5pt double #1e293b;
+                                    padding-bottom: 6px;
+                                    margin-bottom: 10px;
+                                }
+                                .inst {
+                                    font-size: 18pt;
+                                    font-weight: bold;
+                                    text-align: center;
+                                    margin: 0 0 4px 0;
+                                }
+                                .meta {
+                                    font-size: 11pt;
+                                    width: 100%;
+                                }
+                                .unwan {
+                                    border-top: 1pt solid #64748b;
+                                    border-bottom: 1pt solid #64748b;
+                                    background-color: #f8fafc;
+                                    padding: 5px 10px;
+                                    font-weight: bold;
+                                    margin: 8px 0;
+                                }
+                                .bismillah {
+                                    font-family: 'Amiri', 'Traditional Arabic', serif;
+                                    font-size: 17pt;
+                                    font-weight: bold;
+                                    text-align: center;
+                                    margin: 6px 0 10px 0;
+                                }
+                                .sec-heading {
+                                    font-weight: bold;
+                                    border-bottom: 1pt solid #0f172a;
+                                    display: inline-block;
+                                    margin-top: 8px;
+                                    margin-bottom: 4px;
+                                }
+                                .para {
+                                    text-align: ${formatState.textAlign};
+                                    line-height: ${formatState.lineHeight};
+                                    margin: 4px 0 10px 0;
+                                }
+                                .ref-box {
+                                    font-family: 'Amiri', 'Traditional Arabic', serif;
+                                    background-color: #f8fafc;
+                                    border-right: 2.5pt solid #334155;
+                                    padding: 6px 10px;
+                                    margin: 4px 0 10px 0;
+                                    line-height: 1.85;
+                                }
+                                .closing {
+                                    font-family: 'Amiri', 'Traditional Arabic', serif;
+                                    font-size: 14pt;
+                                    font-weight: bold;
+                                    text-align: center;
+                                    margin-top: 14px;
+                                }
+                                .sig {
+                                    margin-top: 16px;
+                                    text-align: left;
+                                    padding-left: 24px;
+                                    line-height: 1.8;
+                                }
+                            </style>
+                        </head>
+                        <body>
+                            <div class="frame" style="${(formatState.showBorder === false || formatState.borderStyle === 'none') ? 'border: none;' : (formatState.borderStyle === 'dashed' ? 'border: 1.25pt dashed #334155;' : 'border: 1.5pt solid #1e293b;')}">
+                        <div class="frame" style="${(formatState.showBorder !== true || formatState.borderStyle === 'none') ? 'border: none;' : (formatState.borderStyle === 'dashed' ? 'border: 1.25pt dashed #334155;' : 'border: 1.5pt solid #1e293b;')}">
+                                <div class="header" style="${formatState.showHeaderLine === true ? '' : 'border-bottom: none;'}">
+                                    ${hasInstitution ? `<div class="inst">${instText}</div>` : ''}
+                                    <table class="meta" cellpadding="0" cellspacing="0">
+                                        <tr>
+                                            <td style="text-align: right;"><strong>فتوی نمبر :</strong> ${fatwaNoText}</td>
+                                        </tr>
+                                    </table>
+                                </div>
+                                ${unwanText ? `<div class="unwan" style="text-align: ${formatState.unwanAlign || 'right'};">${unwanText}</div>` : ''}
+                                ${bismillahText ? `<div class="bismillah" style="text-align: ${formatState.bismillahAlign || 'center'};">${bismillahText}</div>` : ''}
+                                ${qHeading ? `<div class="sec-heading">${qHeading}</div>` : ''}
+                                ${qBody ? `<p class="para" style="text-align: ${formatState.questionAlign || formatState.textAlign};">${qBody}</p>` : ''}
+                                ${aHeading ? `<div class="sec-heading">${aHeading}</div>` : ''}
+                                ${aBody ? `<p class="para" style="text-align: ${formatState.answerAlign || formatState.textAlign};">${aBody}</p>` : ''}
+                                ${rHeading ? `<div class="sec-heading">${rHeading}</div>` : ''}
+                                ${rBody ? `<div class="ref-box" style="text-align: ${formatState.referencesAlign || 'right'};">${rBody}</div>` : ''}
+                                ${customHtml}
+                                ${closingText ? `<div class="closing" style="text-align: ${formatState.closingAlign || 'center'};">${closingText}</div>` : ''}
+                                ${(muftiText || dateText) ? `
+                                    <div class="sig" style="text-align: ${formatState.signatureAlign || 'left'};">
+                                        ${muftiText ? `<div>${muftiText}</div>` : ''}
+                                        ${dateText ? `<div>${dateText}</div>` : ''}
+                                    </div>
+                                ` : ''}
+                            </div>
+                        </body>
+                        </html>
+                    `;
+
+                    const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const rawNum = (docState.fatwaNumber || 'Fatwa').replace(/[\\/:*?"<>|]/g, '-');
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `Fatwa_${rawNum}.doc`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+                    showToast('Editable Word (.doc) file downloaded.', 'success');
+                } catch (err) {
+                    console.error('Word export error:', err);
+                    showToast('Failed to generate Word (.doc) file.', 'error');
+                }
+            }
+
+            // =========================================================================
+            // 9. EVENT BINDINGS & INITIALIZATION
+            // =========================================================================
+            function bindFieldInputs() {
+                const fieldMap = [
+                    [els.institution, 'institution'],
+                    [els.fatwaNumber, 'fatwaNumber'],
+                    [els.date, 'date'],
+                    [els.bismillah, 'bismillah'],
+                    [els.unwan, 'unwan'],
+                    [els.questionHeading, 'questionHeading'],
+                    [els.question, 'question'],
+                    [els.answerHeading, 'answerHeading'],
+                    [els.answer, 'answer'],
+                    [els.referencesHeading, 'referencesHeading'],
+                    [els.references, 'references'],
+                    [els.closing, 'closing'],
+                    [els.mufti, 'mufti']
+                ];
+
+                fieldMap.forEach(([inputEl, key]) => {
+                    if (!inputEl) return;
+                    inputEl.addEventListener('input', (e) => {
+                        docState[key] = e.target.value;
+                        schedulePagination();
+                    });
+                });
+
+                // Heading visibility toggles for Question, Answer & References
+                if (els.showInstitution) {
+                    els.showInstitution.addEventListener('change', (e) => {
+                        docState.showInstitution = e.target.checked;
+                        if (els.wrapInstitution) els.wrapInstitution.classList.toggle('hidden', !e.target.checked);
+                        schedulePagination();
+                    });
+                }
+
+                const headingToggleMap = [
+                    [els.showQuestionHeading, els.wrapQuestionHeading, 'showQuestionHeading'],
+                    [els.showAnswerHeading, els.wrapAnswerHeading, 'showAnswerHeading'],
+                    [els.showReferencesHeading, els.wrapReferencesHeading, 'showReferencesHeading']
+                ];
+                headingToggleMap.forEach(([chkEl, wrapEl, stateKey]) => {
+                    if (!chkEl) return;
+                    chkEl.addEventListener('change', (e) => {
+                        docState[stateKey] = e.target.checked;
+                        if (wrapEl) wrapEl.classList.toggle('hidden', !e.target.checked);
+                        schedulePagination();
+                    });
+                });
+
+                // Quick +/- size buttons for text boxes (in addition to native drag resize)
+                document.querySelectorAll('.box-resize-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        const targetId = e.currentTarget.getAttribute('data-box-target');
+                        const delta = parseInt(e.currentTarget.getAttribute('data-box-delta'), 10) || 0;
+                        const ta = document.getElementById(targetId);
+                        if (ta) {
+                            const nextRows = Math.max(2, Math.min(28, (parseInt(ta.rows, 10) || 4) + delta));
+                            ta.rows = nextRows;
+                            ta.style.height = '';
+                        }
+                    });
+                });
+
+                // Add Custom Section
+                document.getElementById('btn-add-section').addEventListener('click', () => {
+                    const newSec = {
+                        id: 'sec-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+                        heading: '',
+                        body: ''
+                    };
+                    docState.customSections.push(newSec);
+                    renderCustomSectionInputs();
+                    schedulePagination();
+                    showToast('New custom section added.', 'info');
+                });
+            }
+
+            function bindFormatControls() {
+                els.fontSelect.addEventListener('change', (e) => {
+                    formatState.fontFamily = e.target.value;
+                    applyFormatStyles();
+                    setTimeout(renderPaginatedDocument, 80);
+                });
+
+                els.fontUpload.addEventListener('change', (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    handleLocalFontUpload(file);
+                });
+
+                els.fontSize.addEventListener('input', (e) => {
+                    formatState.fontSize = parseFloat(e.target.value);
+                    applyFormatStyles();
+                    schedulePagination();
+                });
+
+                els.lineHeight.addEventListener('input', (e) => {
+                    formatState.lineHeight = parseFloat(e.target.value);
+                    applyFormatStyles();
+                    schedulePagination();
+                });
+
+                els.margin.addEventListener('input', (e) => {
+                    formatState.marginMm = parseInt(e.target.value, 10);
+                    applyFormatStyles();
+                    schedulePagination();
+                });
+
+                els.sectionGap.addEventListener('input', (e) => {
+                    formatState.sectionGap = parseInt(e.target.value, 10);
+                    applyFormatStyles();
+                    schedulePagination();
+                });
+
+                if (els.showHeaderLine) {
+                    els.showHeaderLine.addEventListener('change', (e) => {
+                        formatState.showHeaderLine = e.target.checked;
+                        renderPaginatedDocument();
+                    });
+                }
+
+                if (els.showBorder) {
+                    els.showBorder.addEventListener('change', (e) => {
+                        formatState.showBorder = e.target.checked;
+                        if (e.target.checked && (!formatState.borderStyle || formatState.borderStyle === 'none')) {
+                            formatState.borderStyle = 'double';
+                        }
+                        if (els.borderStyle) {
+                            els.borderStyle.disabled = !e.target.checked;
+                            els.borderStyle.value = e.target.checked ? formatState.borderStyle : 'none';
+                        }
+                        renderPaginatedDocument();
+                    });
+                }
+
+                if (els.borderStyle) {
+                    els.borderStyle.addEventListener('change', (e) => {
+                        formatState.borderStyle = e.target.value;
+                        if (els.showBorder) {
+                            formatState.showBorder = e.target.value !== 'none';
+                            els.showBorder.checked = formatState.showBorder;
+                            els.borderStyle.disabled = !formatState.showBorder;
+                        }
+                        renderPaginatedDocument();
+                    });
+                }
+
+                // Individual per-section alignment buttons (Unwan, Bismillah, Question, Answer, References, Closing, Signature)
+                document.querySelectorAll('[data-part-align]').forEach(group => {
+                    const part = group.getAttribute('data-part-align');
+                    group.querySelectorAll('.part-align-btn').forEach(btn => {
+                        btn.addEventListener('click', () => {
+                            formatState[`${part}Align`] = btn.getAttribute('data-align-val');
+                            applyFormatStyles();
+                            schedulePagination();
+                        });
+                    });
+                });
+
+                els.alignButtons.forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const globalAlign = btn.getAttribute('data-align');
+                        formatState.textAlign = globalAlign;
+                        formatState.questionAlign = globalAlign;
+                        formatState.answerAlign = globalAlign;
+                        applyFormatStyles();
+                        schedulePagination();
+                    });
+                });
+
+                document.getElementById('btn-reset-format').addEventListener('click', () => {
+                    const keepCustomFont = formatState.customFontDataUrl ? {
+                        fontFamily: formatState.fontFamily,
+                        customFontName: formatState.customFontName,
+                        customFontDataUrl: formatState.customFontDataUrl
+                    } : {};
+                    formatState = Object.assign({}, DEFAULT_FORMAT, keepCustomFont);
+                    if (!formatState.customFontDataUrl) {
+                        els.fontSelect.value = DEFAULT_FORMAT.fontFamily;
+                    }
+                    if (els.showHeaderLine) els.showHeaderLine.checked = false;
+                    if (els.showBorder) els.showBorder.checked = false;
+                    if (els.borderStyle) {
+                        els.borderStyle.disabled = true;
+                        els.borderStyle.value = 'none';
+                    }
+                    applyFormatStyles();
+                    renderPaginatedDocument();
+                    showToast('Formatting reset to defaults.', 'info');
+                });
+
+                // Zoom controls
+                document.getElementById('btn-zoom-in').addEventListener('click', () => {
+                    formatState.zoom = Math.min(1.5, +(formatState.zoom + 0.1).toFixed(2));
+                    applyZoom();
+                });
+
+                document.getElementById('btn-zoom-out').addEventListener('click', () => {
+                    formatState.zoom = Math.max(0.4, +(formatState.zoom - 0.1).toFixed(2));
+                    applyZoom();
+                });
+
+                document.getElementById('btn-zoom-fit').addEventListener('click', fitPreviewToWidth);
+            }
+
+            function fitPreviewToWidth() {
+                const viewport = document.getElementById('preview-viewport');
+                if (!viewport || viewport.clientWidth === 0) return;
+                // A4 width is ~794px at 96 DPI
+                const a4Px = 794;
+                const horizontalPadding = window.innerWidth < 640 ? 16 : 48;
+                const availableWidth = viewport.clientWidth - horizontalPadding;
+                if (availableWidth > 0) {
+                    const idealZoom = Math.min(1.15, Math.max(0.32, +(availableWidth / a4Px).toFixed(2)));
+                    formatState.zoom = idealZoom;
+                    applyZoom();
+                }
+            }
+
+            function bindSubtabsAndMobileTabs() {
+                const subtabContent = document.getElementById('subtab-content');
+                const subtabFormat = document.getElementById('subtab-format');
+                const panelContent = document.getElementById('panel-content');
+                const panelFormat = document.getElementById('panel-format');
+
+                subtabContent.addEventListener('click', () => {
+                    subtabContent.className = 'px-3 py-1.5 text-xs font-semibold rounded-t-md bg-white text-slate-900 border border-b-white border-slate-200 -mb-px cursor-pointer';
+                    subtabFormat.className = 'px-3 py-1.5 text-xs font-semibold rounded-t-md text-slate-600 hover:text-slate-900 border border-transparent cursor-pointer';
+                    panelContent.classList.remove('hidden');
+                    panelFormat.classList.add('hidden');
+                });
+
+                subtabFormat.addEventListener('click', () => {
+                    subtabFormat.className = 'px-3 py-1.5 text-xs font-semibold rounded-t-md bg-white text-slate-900 border border-b-white border-slate-200 -mb-px cursor-pointer';
+                    subtabContent.className = 'px-3 py-1.5 text-xs font-semibold rounded-t-md text-slate-600 hover:text-slate-900 border border-transparent cursor-pointer';
+                    panelFormat.classList.remove('hidden');
+                    panelContent.classList.add('hidden');
+                });
+
+                // Mobile switcher
+                const tabEditor = document.getElementById('tab-editor');
+                const tabPreview = document.getElementById('tab-preview');
+                const editorPane = document.getElementById('editor-pane');
+                const previewPane = document.getElementById('preview-pane');
+
+                const switchToEditor = () => {
+                    tabEditor.className = 'flex-1 py-2 text-xs font-bold text-emerald-700 border-b-2 border-emerald-600 bg-emerald-50/60 cursor-pointer';
+                    tabPreview.className = 'flex-1 py-2 text-xs font-bold text-slate-600 border-b-2 border-transparent hover:bg-slate-50 cursor-pointer';
+                    editorPane.classList.remove('hidden');
+                    previewPane.classList.add('hidden');
+                    previewPane.classList.remove('flex');
+                };
+
+                const switchToPreview = () => {
+                    tabPreview.className = 'flex-1 py-2 text-xs font-bold text-emerald-700 border-b-2 border-emerald-600 bg-emerald-50/60 cursor-pointer';
+                    tabEditor.className = 'flex-1 py-2 text-xs font-bold text-slate-600 border-b-2 border-transparent hover:bg-slate-50 cursor-pointer';
+                    editorPane.classList.add('hidden');
+                    previewPane.classList.remove('hidden');
+                    previewPane.classList.add('flex');
+                    renderPaginatedDocument();
+                    requestAnimationFrame(() => {
+                        fitPreviewToWidth();
+                    });
+                };
+
+                tabEditor.addEventListener('click', switchToEditor);
+                tabPreview.addEventListener('click', switchToPreview);
+
+                const btnGotoPreview = document.getElementById('btn-mobile-goto-preview');
+                if (btnGotoPreview) btnGotoPreview.addEventListener('click', switchToPreview);
+
+                const btnBackEditor = document.getElementById('btn-mobile-back-editor');
+                if (btnBackEditor) btnBackEditor.addEventListener('click', switchToEditor);
+            }
+
+            function bindTopActions() {
+                document.getElementById('btn-sample').addEventListener('click', () => {
+                    docState = JSON.parse(JSON.stringify(MULTI_PAGE_SAMPLE));
+                    populateFormFromState();
+                    renderPaginatedDocument();
+                    showToast('Multi-page Urdu & Arabic sample fatwa loaded.', 'success');
+                });
+
+                document.getElementById('btn-reset').addEventListener('click', () => {
+                    showConfirmModal(
+                        'Reset Document',
+                        'This will reset all fatwa fields back to the default template and remove custom sections. Continue?',
+                        () => {
+                            docState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+                            populateFormFromState();
+                            renderPaginatedDocument();
+                            showToast('Document reset to default template.', 'info');
+                        }
+                    );
+                });
+
+                document.getElementById('btn-print').addEventListener('click', () => {
+                    renderPaginatedDocument();
+                    setTimeout(() => {
+                        window.print();
+                    }, 120);
+                });
+
+                document.getElementById('btn-download-word').addEventListener('click', exportToWord);
+                document.getElementById('btn-download-pdf').addEventListener('click', exportToPdf);
+            }
+
+            // Initialize App on DOM Ready
+            function init() {
+                bindFieldInputs();
+                bindFormatControls();
+                bindSubtabsAndMobileTabs();
+                bindTopActions();
+
+                populateFormFromState();
+                applyFormatStyles();
+
+                const startRender = () => {
+                    renderPaginatedDocument();
+                    fitPreviewToWidth();
+                };
+
+                if (document.fonts && document.fonts.ready) {
+                    document.fonts.ready.then(startRender);
+                } else {
+                    startRender();
+                }
+
+                window.addEventListener('resize', () => {
+                    fitPreviewToWidth();
+                    schedulePagination();
+                });
+
+                // Mobile Virtual Keyboard Handling: keep focused input/textarea visible above keyboard
+                const editorScroll = document.getElementById('editor-scroll-container');
+                const scrollFocusedFieldIntoView = (target) => {
+                    if (!target || !editorScroll) return;
+                    const containerRect = editorScroll.getBoundingClientRect();
+                    const targetRect = target.getBoundingClientRect();
+                    const desiredTopOffset = 24;
+                    const scrollDelta = targetRect.top - containerRect.top - desiredTopOffset;
+                    editorScroll.scrollBy({ top: scrollDelta, behavior: 'smooth' });
+                };
+
+                if (editorScroll) {
+                    editorScroll.addEventListener('focusin', (e) => {
+                        const target = e.target;
+                        if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+                            document.body.classList.add('keyboard-open');
+                            setTimeout(() => scrollFocusedFieldIntoView(target), 250);
+                        }
+                    });
+                    editorScroll.addEventListener('focusout', () => {
+                        setTimeout(() => {
+                            const active = document.activeElement;
+                            if (!active || (active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA')) {
+                                document.body.classList.remove('keyboard-open');
+                            }
+                        }, 150);
+                    });
+                }
+
+                if (window.visualViewport) {
+                    const initialHeight = window.innerHeight;
+                    window.visualViewport.addEventListener('resize', () => {
+                        const vvHeight = window.visualViewport.height;
+                        document.body.style.height = `${vvHeight}px`;
+                        if (vvHeight < initialHeight * 0.78) {
+                            document.body.classList.add('keyboard-open');
+                        } else {
+                            document.body.classList.remove('keyboard-open');
+                        }
+                        const active = document.activeElement;
+                        if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+                            setTimeout(() => scrollFocusedFieldIntoView(active), 120);
+                        }
+                    });
+                }
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', init);
+            } else {
+                init();
+            }
+        })();
+    </script>
+</body>
+</html>
